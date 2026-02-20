@@ -30,11 +30,14 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "YIS130.h"
+
+#include "dm_imu.h"
 #include "arm_math.h"
 #include "IM_TEST.h"
 #include "stdio.h"
 #include "AS5048.h"
+#include "bsp_can.h"
+#include "TOF050C.h"
 
 /* USER CODE END Includes */
 
@@ -46,14 +49,11 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
 uint8_t receive_buff[8] = {0}; // init  
 int receivefactor[2];
 // header x_low x_high y y yaw yaw footer
 uint8_t tx_buff[255];
 
-
-extern MPU_DATA mpu_data[4];
 extern AS5048 AS5048s[AS5048_NUMBER];
 float i = 0;
 extern float ACCX,ACCY,ACCZ;
@@ -62,9 +62,9 @@ extern float ACCX,ACCY,ACCZ;
 //float tt_x_real = 0;
 //float tt_y_real = 0;
 
-
 int add = 0;
 int times = 0;
+
 
 int fputc(int ch, FILE *f){
 	//HAL_UART_Transmit_DMA(&huart1, (uint8_t *)&ch, 1);
@@ -104,7 +104,6 @@ char mpu_buff[64];
 uint16_t rxclear = 0;
 int rcv_flag = 0;
 int rst_temp = 0;
-
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -165,12 +164,12 @@ int main(void)
 	AS5048_init(1,&hspi1,GPIOA,GPIO_PIN_4);
 	AS5048_init(2,&hspi2,GPIOB,GPIO_PIN_12);
 	
-	mpu_data[0].cali = 1; // �Ȳ���
-	mpu_data[0].vel[0] = 0;
-	mpu_data[0].vel[1] = 0;
-   mpu_data[0].REAL_YAW_SET = 0;
-	 mpu_data[0].REAL_YAW_MARK = 0;
-		
+	imu_init(0x01, 0x00, &hcan1);
+	imu_change_to_request();
+	
+	VL6180X_Init();
+	VL6180X_ConfigureDefault();
+	
 	can_filter_init();
 	IM_TEST_initialize();
 	
@@ -314,12 +313,12 @@ int Rcv_DealData(void){
 	if(1==rcv_flag){
 		/* 数据处理 */
 		if(0x0F==rcv_buf[0]&&0xAA==rcv_buf[7]){
-			DATARELOAD(rcv_buf);
+			
 		}else if(0xBB==rcv_buf[0]&&0xCC==rcv_buf[7]){
 			HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_SET);
 			HAL_Delay(500);
 			HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_RESET);
-			DATARELOAD(rcv_buf);
+			
 		}
 		for(int i=0;i<8;i++){
 			rcv_buf[i]=0;
@@ -396,7 +395,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		 
 		 if (htim == (&htim11)){
 			
-			 if(mpu_data[0].cali == 1){
+			 if(imu.update == 1){
 //					rtU.X_ACCIN  = mpu_data[0].acc_cali[0];
 //					rtU.Y_ACCIN  = mpu_data[0].acc_cali[1];
 				 
@@ -412,16 +411,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 						AS5048_dataUpdate(2);	
 				//		HAL_Delay(1);
 						
-						mpu_data[0].REAL_YAW = mpu_data[0].YAW_ANGLE;// - mpu_data[0].REAL_YAW_SET + mpu_data[0].REAL_YAW_MARK ;
+					  imu_request_euler();
+					  imu_request_accel();
 
             rtU.W1 = -AS5048s[1].delta_dis;
             rtU.W2 = AS5048s[0].delta_dis;
-            rtU.DEG = mpu_data[0].REAL_YAW;
-						
-            mpu_data[0].Y_tt += rtY.YOUT ;//*0.014373;
-            mpu_data[0].X_tt += rtY.XOUT ;//*0.014373;
-						mpu_data[0].REAL_Y = mpu_data[0].Y_tt * 0.014373;
-						mpu_data[0].REAL_X = mpu_data[0].X_tt * 0.014373;
+            rtU.DEG = imu.yaw;
+					
 						// x y yaw
 						
 						Rcv_DealData();
@@ -433,7 +429,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 //								rst_temp = 0;
 //							}
 							memset(mpu_buff, 0, 64);//bc为握手标�?
-							int mpu_len = sprintf(mpu_buff,"bc %f %f %f %f\r\n",mpu_data[0].REAL_X,mpu_data[0].REAL_Y,mpu_data[0].REAL_YAW,mpu_data[0].ROLL_ANGLE);
+							int mpu_len = sprintf(mpu_buff,"bc %f %f %f %f\r\n",imu.accel[0], imu.accel[1], imu.yaw, imu.roll);
 							HAL_UART_Transmit_DMA(&huart1, (uint8_t *)&mpu_buff, mpu_len);
 							//printf("%f %f %f\r\n",mpu_data[0].REAL_X,mpu_data[0].REAL_Y,mpu_data[0].REAL_YAW);
 						  add = 0;
@@ -448,8 +444,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 							AS5048_getREGValue(2);
 					//		HAL_Delay(1);
 							AS5048_dataUpdate(2);
-					  mpu_data[0].vel[0] = 0;
-				    mpu_data[0].vel[1] = 0;
+						
+					  imu_request_euler();
+						
 						times ++ ;
 					}
 
