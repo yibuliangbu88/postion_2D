@@ -66,6 +66,7 @@ void Error_Handler(void);
 void ClearUARTErrors(USART_TypeDef *);
 void Rcv_IdleCallback(void);
 int Rcv_DealData(void);
+void Uart1_RxStart(void);
 
 /* USER CODE END Private defines */
 
@@ -74,3 +75,6 @@ int Rcv_DealData(void);
 #endif
 
 #endif /* __MAIN_H */
+
+
+

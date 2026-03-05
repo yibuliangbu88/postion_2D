@@ -1,0 +1,27 @@
+﻿<launch>
+  <arg name="rx_poll_hz" default="500.0"/>
+  <arg name="pose_pub_hz" default="50.0"/>
+  <arg name="max_frames_per_poll" default="10"/>
+
+  <arg name="usb_vid" default="0x0483"/>
+  <arg name="usb_pid" default="0x5740"/>
+  <arg name="usb_interface" default="0"/>
+  <arg name="usb_ep_in" default="0x81"/>
+  <arg name="usb_ep_out" default="0x01"/>
+  <arg name="usb_timeout_ms" default="20"/>
+  <arg name="usb_max_rx_bytes" default="256"/>
+
+  <node pkg="position_comm_bridge" type="position_usb_bridge_node" name="position_usb_bridge" output="screen">
+    <param name="rx_poll_hz" value="$(arg rx_poll_hz)"/>
+    <param name="pose_pub_hz" value="$(arg pose_pub_hz)"/>
+    <param name="max_frames_per_poll" value="$(arg max_frames_per_poll)"/>
+
+    <param name="usb/vid" value="$(arg usb_vid)"/>
+    <param name="usb/pid" value="$(arg usb_pid)"/>
+    <param name="usb/interface" value="$(arg usb_interface)"/>
+    <param name="usb/ep_in" value="$(arg usb_ep_in)"/>
+    <param name="usb/ep_out" value="$(arg usb_ep_out)"/>
+    <param name="usb/timeout_ms" value="$(arg usb_timeout_ms)"/>
+    <param name="usb/max_rx_bytes" value="$(arg usb_max_rx_bytes)"/>
+  </node>
+</launch>

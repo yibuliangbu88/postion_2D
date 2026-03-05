@@ -38,6 +38,8 @@
 #include "AS5048.h"
 #include "bsp_can.h"
 #include "TOF050C.h"
+#include "message_app.h"
+#include "app_build_config.h"
 
 /* USER CODE END Includes */
 
@@ -102,8 +104,21 @@ uint8_t rcv_buf[64] = {0};
 int rcv_err = 3;
 char mpu_buff[64];
 uint16_t rxclear = 0;
-int rcv_flag = 0;
+volatile int rcv_flag = 0;
+volatile uint32_t g_uart_idle_irq_cnt = 0U;
+volatile uint32_t g_uart_rx_deal_cnt = 0U;
+volatile uint32_t g_uart_dma_restart_ok_cnt = 0U;
+volatile uint32_t g_uart_dma_restart_fail_cnt = 0U;
+volatile uint32_t g_uart_rcv_deal_call_cnt = 0U;
+uint8_t g_uart_rx_shadow_buf[64] = {0U};
+volatile uint8_t g_uart_rx_shadow_ready = 0U;
+volatile uint8_t g_uart_last_frame[8] = {0U};
+volatile uint8_t g_uart_last_cmd_frame[8] = {0U};
+volatile uint32_t g_uart_last_cmd_ok_cnt = 0U;
+volatile uint16_t g_uart_last_rx_len = 0U;
+volatile uint16_t g_uart_last_cmd_pos = 0U;
 int rst_temp = 0;
+volatile uint32_t g_main_boot_stage = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -132,6 +147,7 @@ int main(void)
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
+  g_main_boot_stage = 1U;
 
   /* USER CODE BEGIN Init */
 
@@ -155,27 +171,26 @@ int main(void)
   MX_SPI1_Init();
   MX_SPI2_Init();
   MX_CAN2_Init();
+  #if (APP_I2C2_INIT_ENABLE != 0U)
   MX_I2C2_Init();
+  #endif
+  g_main_boot_stage = 2U;
   /* USER CODE BEGIN 2 */
-	
-	__HAL_UART_ENABLE_IT(&huart1, UART_IT_IDLE); 
-	HAL_UART_Receive_DMA(&huart1, rcv_buf, 8);	
-	
-	AS5048_init(1,&hspi1,GPIOA,GPIO_PIN_4);
-	AS5048_init(2,&hspi2,GPIOB,GPIO_PIN_12);
-	
-	imu_init(0x01, 0x00, &hcan1);
-	imu_change_to_request();
-	
-	VL6180X_Init();
-	VL6180X_ConfigureDefault();
-	
-	can_filter_init();
-	IM_TEST_initialize();
-	
-	HAL_TIM_Base_Start_IT(&htim13);
-	HAL_TIM_Base_Start_IT(&htim14);
-	HAL_TIM_Base_Start_IT(&htim11);
+  /* UART1 RX DMA + IDLE is started in message task after scheduler starts. */
+	#if (APP_EARLY_SENSOR_INIT_ENABLE != 0U)
+    AS5048_init(1,&hspi1,GPIOA,GPIO_PIN_4);
+    AS5048_init(2,&hspi2,GPIOB,GPIO_PIN_12);
+    
+    imu_init(0x01, 0x00, &hcan1);
+    imu_change_to_request();
+    
+    VL6180X_Init();
+    VL6180X_ConfigureDefault();
+    
+    can_filter_init();
+#endif
+	/* Legacy timer-driven IM_TEST path is disabled in RTOS architecture.
+	   RTOS task threads now handle IMU/encoder/lidar/fusion processing. */
 
 		
 //	SelfCalibration();
@@ -190,11 +205,17 @@ int main(void)
   /* USER CODE END 2 */
 
   /* Init scheduler */
+  g_main_boot_stage = 30U;
   osKernelInitialize();  /* Call init function for freertos objects (in freertos.c) */
+  g_main_boot_stage = 31U;
+  g_main_boot_stage = 32U;
   MX_FREERTOS_Init();
+  g_main_boot_stage = 33U;
 
   /* Start scheduler */
+  g_main_boot_stage = 34U;
   osKernelStart();
+  g_main_boot_stage = 35U;
   /* We should never get here as control is now taken by the scheduler */
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
@@ -205,6 +226,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    /* Fallback service loop when scheduler does not take over.
+       In normal RTOS run this block is unreachable. */
+    (void)Rcv_DealData();
+    MessageApp_Process();
+    HAL_Delay(1);
 
   }
   /* USER CODE END 3 */
@@ -299,40 +325,134 @@ void SystemClock_Config(void)
 
 //0602更新 DMA+空闲中断
 void Rcv_IdleCallback(void){
-	/* 判断空闲中断发生 */
+	HAL_StatusTypeDef restart_st;
+	uint8_t i;
+	uint16_t rx_len;
+
+	/* Count UART idle IRQ events for debug watch. */
+	g_uart_idle_irq_cnt++;
+
 	if(__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE) == SET){
-		/* 清除空闲中断标志位，暂停串口DMA传输 */
+		/* Clear idle flag and stop current DMA reception window. */
 		__HAL_UART_CLEAR_IDLEFLAG(&huart1);
 		HAL_UART_DMAStop(&huart1);
-		/* 接收完成标志�? */
-		rcv_flag = 1;
+
+		if (huart1.hdmarx != NULL){
+			rx_len = (uint16_t)(sizeof(rcv_buf) - __HAL_DMA_GET_COUNTER(huart1.hdmarx));
+		}else{
+			rx_len = 0U;
+		}
+		g_uart_last_rx_len = rx_len;
+
+		/* Copy current DMA window to shadow buffer before restarting DMA. */
+		for (i = 0U; i < (uint8_t)sizeof(g_uart_rx_shadow_buf); i++){
+			if (i < rx_len){
+				g_uart_rx_shadow_buf[i] = rcv_buf[i];
+			}else{
+				g_uart_rx_shadow_buf[i] = 0U;
+			}
+		}
+
+		/* Mirror first 8 bytes for watch window. */
+		for (i = 0U; i < 8U; i++){
+			if (i < rx_len){
+				g_uart_last_frame[i] = g_uart_rx_shadow_buf[i];
+			}else{
+				g_uart_last_frame[i] = 0U;
+			}
+        }
+
+		g_uart_rx_shadow_ready = 1U;
+		rcv_flag = (rx_len > 0U) ? 1 : 0;
+
+		/* Re-arm full software RX buffer. */
+		restart_st = HAL_UART_Receive_DMA(&huart1, rcv_buf, sizeof(rcv_buf));
+		if (restart_st == HAL_OK){
+			g_uart_dma_restart_ok_cnt++;
+		}else{
+			g_uart_dma_restart_fail_cnt++;
+		}
 	}
 }
-
 int Rcv_DealData(void){
-	if(1==rcv_flag){
-		/* 数据处理 */
-		if(0x0F==rcv_buf[0]&&0xAA==rcv_buf[7]){
-			
-		}else if(0xBB==rcv_buf[0]&&0xCC==rcv_buf[7]){
+	g_uart_rcv_deal_call_cnt++;
+	uint8_t local_buf[64];
+	uint8_t i;
+	uint16_t local_len;
+	uint8_t cmd_found = 0U;
+
+	if((1==rcv_flag) && (g_uart_rx_shadow_ready == 1U)){
+		/* Count parser-consume events for debug watch. */
+		g_uart_rx_deal_cnt++;
+
+		local_len = g_uart_last_rx_len;
+		if (local_len > (uint16_t)sizeof(local_buf)){
+			local_len = (uint16_t)sizeof(local_buf);
+		}
+
+		for(i = 0U; i < local_len; i++){
+			local_buf[i] = g_uart_rx_shadow_buf[i];
+		}
+		for(i = local_len; i < (uint16_t)sizeof(local_buf); i++){
+			local_buf[i] = 0U;
+		}
+
+		g_uart_rx_shadow_ready = 0U;
+		rcv_flag = 0;
+
+
+		/* Scan payload for one or more binary command frames:
+		   0F A5 cmd p0 p1 p2 p3 AA */
+		if (local_len >= 8U){
+			uint16_t pos;
+			for (pos = 0U; pos <= (uint16_t)(local_len - 8U); pos++){
+				if ((local_buf[pos] == 0x0FU) &&
+					(local_buf[pos + 1U] == 0xA5U) &&
+					(local_buf[pos + 7U] == 0xAAU)){
+					for(i = 0U; i < 8U; i++){
+						g_uart_last_cmd_frame[i] = local_buf[pos + i];
+					}
+					g_uart_last_cmd_pos = pos;
+					g_uart_last_cmd_ok_cnt++;
+					MessageApp_OnUartRx(&local_buf[pos], 8U);
+					cmd_found = 1U;
+				}
+			}
+		}
+
+		/* Legacy reset frame compatibility. */
+		if((local_len >= 8U) && (0xBB==local_buf[0])&&(0xCC==local_buf[7])){
 			HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_SET);
 			HAL_Delay(500);
 			HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_RESET);
-			
 		}
-		for(int i=0;i<8;i++){
+
+		/* If no binary frame matched, pass raw payload to text parser. */
+		if ((cmd_found == 0U) && (local_len > 0U)){
+			MessageApp_OnUartRx(local_buf, local_len);
+		}
+
+		for(i = 0U; i < (uint16_t)sizeof(rcv_buf); i++){
 			rcv_buf[i]=0;
 		}
-		/* 恢复标志�? */
-		rcv_flag = 0;
-		/* 再次发起下一次的串口DMA接收 */
-		HAL_UART_Receive_DMA(&huart1, rcv_buf, 8);
+		for(i = 0U; i < (uint16_t)sizeof(g_uart_rx_shadow_buf); i++){
+			g_uart_rx_shadow_buf[i]=0;
+		}
+		g_uart_last_rx_len = 0U;
+
 		return 0;
 	}else{
 		return -1;
 	}
 }
 
+void Uart1_RxStart(void)
+{
+  /* Start UART1 RX DMA + IDLE after RTOS scheduler starts.
+     This prevents pre-scheduler UART IRQ storm from starving PendSV. */
+  __HAL_UART_ENABLE_IT(&huart1, UART_IT_IDLE);
+  (void)HAL_UART_Receive_DMA(&huart1, rcv_buf, sizeof(rcv_buf));
+}
 
 void ClearUARTErrors(USART_TypeDef *USARTx) {
     // 清除奇偶校验错误
@@ -358,7 +478,7 @@ void ClearUARTErrors(USART_TypeDef *USARTx) {
     // 重新使能接收超过FIFO阈�?�中�?
     USARTx->CR3 |= USART_CR3_RXFTIE;
 		// 重新打开串口接收
-		HAL_UART_Receive_DMA(&huart1,rcv_buf,8);
+		HAL_UART_Receive_DMA(&huart1,rcv_buf,sizeof(rcv_buf));
 }
 
 
@@ -381,79 +501,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     HAL_IncTick();
   }
   /* USER CODE BEGIN Callback 1 */
-   if (htim == (&htim14)){
-			//if(rcv_err>0){
-			//ClearUARTErrors(USART1);//清除串口错误标志 0602更新后不再使�?
-			//}
-			
-    }
-		
-		if (htim == (&htim13)){
-//			arm_fir_f32_lp();
-			
-		 }
-		 
-		 if (htim == (&htim11)){
-			
-			 if(imu.update == 1){
-//					rtU.X_ACCIN  = mpu_data[0].acc_cali[0];
-//					rtU.Y_ACCIN  = mpu_data[0].acc_cali[1];
-				 
-					if(times >= 500){
-						
-						add++;
-						AS5048_getREGValue(1);
-					//	HAL_Delay(1);
-						AS5048_dataUpdate(1);	
-				//		HAL_Delay(1);
-						AS5048_getREGValue(2);
-				//		HAL_Delay(1);
-						AS5048_dataUpdate(2);	
-				//		HAL_Delay(1);
-						
-					  imu_request_euler();
-					  imu_request_accel();
-
-            rtU.W1 = -AS5048s[1].delta_dis;
-            rtU.W2 = AS5048s[0].delta_dis;
-            rtU.DEG = imu.yaw;
-					
-						// x y yaw
-						
-						Rcv_DealData();
-						
-						if(add >= 50){
-//							if(1==rst_temp){
-//								HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_SET);
-//								HAL_GPIO_WritePin(RST_CTRL_GPIO_Port,RST_CTRL_Pin,GPIO_PIN_RESET);
-//								rst_temp = 0;
-//							}
-							memset(mpu_buff, 0, 64);//bc为握手标�?
-							int mpu_len = sprintf(mpu_buff,"bc %f %f %f %f\r\n",imu.accel[0], imu.accel[1], imu.yaw, imu.roll);
-							HAL_UART_Transmit_DMA(&huart1, (uint8_t *)&mpu_buff, mpu_len);
-							//printf("%f %f %f\r\n",mpu_data[0].REAL_X,mpu_data[0].REAL_Y,mpu_data[0].REAL_YAW);
-						  add = 0;
-						}
-						
-					}else{
-						
-							AS5048_getREGValue(1);
-						//	HAL_Delay(1);
-							AS5048_dataUpdate(1);	
-					//		HAL_Delay(1);
-							AS5048_getREGValue(2);
-					//		HAL_Delay(1);
-							AS5048_dataUpdate(2);
-						
-					  imu_request_euler();
-						
-						times ++ ;
-					}
-
-				IM_TEST_step();
-			 			 
-		 }
-		}
+  /* Keep callback minimal for RTOS scheduling fairness.
+     Avoid heavy sensor/computation work in timer ISR context. */
+  (void)htim;
   /* USER CODE END Callback 1 */
 }
 
@@ -488,3 +538,33 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

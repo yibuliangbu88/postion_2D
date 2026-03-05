@@ -1,24 +1,22 @@
-// TOF050C.h - STM32F407 HAL 库完整版本
-
 #ifndef __TOF050C_H
 #define __TOF050C_H
 
 #include "stm32f4xx_hal.h"
 
-// IIC通信方式选择
+/* I2C communication mode selection */
 enum {
-    Transmit = 0,       // 阻塞模式
-    Transmit_IT = 1,    // 中断模式
-    Transmit_DMA = 2    // DMA模式
+    Transmit = 0,
+    Transmit_IT = 1,
+    Transmit_DMA = 2
 };
 
-#define TOF_IIC hi2c2
-#define TOF_IIC_COMMUNICATION Transmit  // 可选: Transmit, Transmit_IT, Transmit_DMA
+#define TOF_IIC                 hi2c2
+#define TOF_IIC_COMMUNICATION   Transmit
 
-// ToF050c I2C地址（7位地址，左移1位用于HAL）
-#define VL6180X_I2C_ADDR      0x29
+/* 7-bit address */
+#define VL6180X_I2C_ADDR      0x29U
 
-// ToF050c寄存器地址
+/* VL6180X register map */
 #define IDENTIFICATION__MODEL_ID                0x000
 #define IDENTIFICATION__MODEL_REV_MAJOR         0x001
 #define IDENTIFICATION__MODEL_REV_MINOR         0x002
@@ -72,7 +70,7 @@ enum {
 #define RESULT__RANGE_RETURN_RATE               0x066
 #define RESULT__RANGE_REFERENCE_RATE            0x068
 #define RESULT__RANGE_RETURN_SIGNAL_COUNT       0x06C
-#define RESULT__RANGE_REFERENCE_SIGNAL_COUNT   0x070
+#define RESULT__RANGE_REFERENCE_SIGNAL_COUNT    0x070
 #define RESULT__RANGE_RETURN_AMB_COUNT          0x074
 #define RESULT__RANGE_REFERENCE_AMB_COUNT       0x078
 #define RESULT__RANGE_RETURN_CONV_TIME          0x07C
@@ -84,12 +82,10 @@ enum {
 #define I2C_SLAVE__DEVICE_ADDRESS               0x212
 #define INTERLEAVED_MODE__ENABLE                0x2A3
 
-// 外部状态标志（用于中断/DMA模式查询）
 extern volatile uint8_t tof_tx_complete;
 extern volatile uint8_t tof_rx_complete;
 extern volatile uint8_t tof_operation;
 
-// 基础函数
 uint8_t VL6180X_Init(void);
 void VL6180X_ConfigureDefault(void);
 void VL6180X_SetScaling(uint8_t new_scaling);
@@ -101,18 +97,15 @@ uint8_t VL6180_Read_Range(void);
 uint16_t VL6180X_ReadRangeSingleMillimeters(void);
 void VL6180X_Clear_Interrupt(void);
 
-// I2C 通信函数
 HAL_StatusTypeDef VL6180X_WR_CMD(uint16_t reg, uint8_t data);
 HAL_StatusTypeDef VL6180X_WR_CMD2(uint16_t reg, uint16_t data);
 uint8_t VL6180X_ReadByte(uint16_t reg);
 
-// 非阻塞模式专用函数（仅中断/DMA模式有效）
 HAL_StatusTypeDef VL6180X_ReadByte_Start(uint16_t reg);
 HAL_StatusTypeDef VL6180X_ReadByte_Receive(void);
 uint8_t VL6180X_GetReadResult(void);
 uint8_t VL6180X_IsOperationComplete(void);
 
-// HAL 回调函数（需要在项目中实现）
 void HAL_I2C_MasterTxCpltCallback(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_MasterRxCpltCallback(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c);

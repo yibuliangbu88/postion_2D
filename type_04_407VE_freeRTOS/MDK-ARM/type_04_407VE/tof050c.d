@@ -39,5 +39,5 @@ type_04_407ve\tof050c.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h
 type_04_407ve\tof050c.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h
 type_04_407ve\tof050c.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h
 type_04_407ve\tof050c.o: ../Core/Inc/main.h
-type_04_407ve\tof050c.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\string.h
 type_04_407ve\tof050c.o: ../Core/Inc/i2c.h
+type_04_407ve\tof050c.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\string.h

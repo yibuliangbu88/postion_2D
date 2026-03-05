@@ -1,0 +1,190 @@
+T7ED0 000:138.377   SEGGER J-Link V9.20 Log File
+T7ED0 000:138.460   DLL Compiled: Feb 19 2026 11:28:12
+T7ED0 000:138.464   Logging started @ 2026-02-22 03:50
+T7ED0 000:138.467   Process: C:\Users\X15\keil\UV4\UV4.exe
+T7ED0 000:138.474 - 138.471ms 
+T7ED0 000:138.480 JLINK_SetWarnOutHandler(...)
+T7ED0 000:138.484 - 0.004ms 
+T7ED0 000:138.489 JLINK_OpenEx(...)
+T7ED0 000:143.987   Firmware: J-Link V9 compiled May  7 2021 16:26:12
+T7ED0 000:145.230   Firmware: J-Link V9 compiled May  7 2021 16:26:12
+T7ED0 000:145.338   Decompressing FW timestamp took 90 us
+T7ED0 000:153.148   Hardware: V9.70
+T7ED0 000:153.167   S/N: 609788888
+T7ED0 000:153.172   OEM: SEGGER
+T7ED0 000:153.177   Feature(s): GDB, RDI, FlashBP, FlashDL, JFlash
+T7ED0 000:154.168   Bootloader: (FW returned invalid version)
+T7ED0 000:155.460   TELNET listener socket opened on port 19021
+T7ED0 000:155.555   WEBSRV WEBSRV_Init(): Starting webserver thread(s)
+T7ED0 000:155.632   WEBSRV Webserver running on local port 19080
+T7ED0 000:155.696   Looking for J-Link GUI Server exe at: C:\Users\X15\keil\ARM\Segger\JLinkGUIServer.exe
+T7ED0 000:155.758   Looking for J-Link GUI Server exe at: C:\Program Files\SEGGER\JLink_V920\JLinkGUIServer.exe
+T7ED0 000:155.785   Forking J-Link GUI Server: C:\Program Files\SEGGER\JLink_V920\JLinkGUIServer.exe
+T7ED0 000:167.016   J-Link GUI Server info: "J-Link GUI server V9.20 "
+T7ED0 000:168.651 - 30.157ms returns "O.K."
+T7ED0 000:168.671 JLINK_GetEmuCaps()
+T7ED0 000:168.677 - 0.004ms returns 0xB9FF7BBF
+T7ED0 000:168.685 JLINK_TIF_GetAvailable(...)
+T7ED0 000:169.034 - 0.348ms 
+T7ED0 000:169.046 JLINK_SetErrorOutHandler(...)
+T7ED0 000:169.050 - 0.004ms 
+T7ED0 000:169.067 JLINK_ExecCommand("ProjectFile = "C:\Users\X15\keil\example\postion\type_04_407VE_freeRTOS\MDK-ARM\JLinkSettings.ini"", ...). 
+T7ED0 000:179.978   Ref file found at: C:\Users\X15\keil\ARM\Segger\JLinkDevices.ref
+T7ED0 000:180.054   REF file references invalid XML file: C:\Program Files\SEGGER\JLink_V920\JLinkDevices.xml
+T7ED0 000:181.152 - 12.085ms returns 0x00
+T7ED0 000:181.177 JLINK_ExecCommand("Device = STM32F407VETx", ...). 
+T7ED0 000:181.508   Device "STM32F407VE" selected.
+T7ED0 000:181.705 - 0.528ms returns 0x00
+T7ED0 000:181.717   ERROR: Unknown command
+T7ED0 000:181.724 JLINK_GetHardwareVersion()
+T7ED0 000:181.729 - 0.004ms returns 97000
+T7ED0 000:181.735 JLINK_GetDLLVersion()
+T7ED0 000:181.738 - 0.004ms returns 92000
+T7ED0 000:181.744 JLINK_GetOEMString(...)
+T7ED0 000:181.749 JLINK_GetFirmwareString(...)
+T7ED0 000:181.752 - 0.003ms 
+T7ED0 000:181.758 JLINK_GetDLLVersion()
+T7ED0 000:181.762 - 0.003ms returns 92000
+T7ED0 000:181.766 JLINK_GetCompileDateTime()
+T7ED0 000:181.769 - 0.003ms 
+T7ED0 000:181.775 JLINK_GetFirmwareString(...)
+T7ED0 000:181.778 - 0.003ms 
+T7ED0 000:181.783 JLINK_GetHardwareVersion()
+T7ED0 000:181.786 - 0.003ms returns 97000
+T7ED0 000:181.791 JLINK_GetSN()
+T7ED0 000:181.795 - 0.003ms returns 609788888
+T7ED0 000:181.799 JLINK_GetOEMString(...)
+T7ED0 000:181.805 JLINK_TIF_Select(JLINKARM_TIF_JTAG)
+T7ED0 000:184.089 - 2.282ms returns 0x00
+T7ED0 000:184.101 JLINK_HasError()
+T7ED0 000:184.111 JLINK_SetSpeed(5000)
+T7ED0 000:184.517 - 0.404ms 
+T7ED0 000:184.713 JLINK_HasError()
+T7ED0 000:184.719 JLINK_SetResetType(JLINKARM_RESET_TYPE_NORMAL)
+T7ED0 000:184.723 - 0.004ms returns JLINKARM_RESET_TYPE_NORMAL
+T7ED0 000:184.729 JLINK_Reset()
+T7ED0 000:185.130   InitTarget() start
+T7ED0 000:185.137    J-Link Script File: Executing InitTarget()
+T7ED0 000:185.429   JTAG selected. Identifying JTAG Chain...
+T7ED0 000:186.687   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 000:187.126   Error: Scanning JTAG chain failed.
+T7ED0 000:187.132   Can not attach to CPU. Trying connect under reset.
+T7ED0 000:387.999   
+  ***** Warning: 
+T7ED0 000:388.019   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 000:438.150   JTAG selected. Identifying JTAG Chain...
+T7ED0 000:439.530   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 000:439.991   Error: Scanning JTAG chain failed.
+T7ED0 000:440.072   Connecting to CPU via connect under reset failed.
+T7ED0 000:491.374   
+  ***** Error: 
+T7ED0 000:491.412   J-Link script file function InitTarget() returned with error code -1
+T7ED0 000:491.438   InitTarget() end - Took 306ms
+T7ED0 000:491.463   Connect failed. Resetting via Reset pin and trying again.
+T7ED0 000:692.983   
+  ***** Warning: 
+T7ED0 000:693.013   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 000:754.366   InitTarget() start
+T7ED0 000:754.442    J-Link Script File: Executing InitTarget()
+T7ED0 000:755.312   JTAG selected. Identifying JTAG Chain...
+T7ED0 000:757.558   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 000:758.351   Error: Scanning JTAG chain failed.
+T7ED0 000:758.401   Can not attach to CPU. Trying connect under reset.
+T7ED0 000:959.936   
+  ***** Warning: 
+T7ED0 000:959.964   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 001:010.484   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:012.215   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:012.925   Error: Scanning JTAG chain failed.
+T7ED0 001:012.960   Connecting to CPU via connect under reset failed.
+T7ED0 001:064.263   
+  ***** Error: 
+T7ED0 001:064.313   J-Link script file function InitTarget() returned with error code -1
+T7ED0 001:064.346   InitTarget() end - Took 309ms
+T7ED0 001:064.365 - 879.635ms 
+T7ED0 001:064.399 JLINK_GetIdData(pIdData)
+T7ED0 001:064.836   InitTarget() start
+T7ED0 001:064.881    J-Link Script File: Executing InitTarget()
+T7ED0 001:065.278   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:066.635   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:067.143   Error: Scanning JTAG chain failed.
+T7ED0 001:067.164   Can not attach to CPU. Trying connect under reset.
+T7ED0 001:268.417   
+  ***** Warning: 
+T7ED0 001:268.446   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 001:318.751   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:321.130   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:321.947   Error: Scanning JTAG chain failed.
+T7ED0 001:322.001   Connecting to CPU via connect under reset failed.
+T7ED0 001:372.645   
+  ***** Error: 
+T7ED0 001:372.718   J-Link script file function InitTarget() returned with error code -1
+T7ED0 001:372.759   InitTarget() end - Took 307ms
+T7ED0 001:372.786   Connect failed. Resetting via Reset pin and trying again.
+T7ED0 001:574.854   
+  ***** Warning: 
+T7ED0 001:574.885   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 001:636.965   InitTarget() start
+T7ED0 001:637.049    J-Link Script File: Executing InitTarget()
+T7ED0 001:637.888   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:640.164   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:640.891   Error: Scanning JTAG chain failed.
+T7ED0 001:640.952   Can not attach to CPU. Trying connect under reset.
+T7ED0 001:843.556   
+  ***** Warning: 
+T7ED0 001:843.581   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 001:894.225   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:896.266   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:896.888   Error: Scanning JTAG chain failed.
+T7ED0 001:896.912   Connecting to CPU via connect under reset failed.
+T7ED0 001:947.618   
+  ***** Error: 
+T7ED0 001:947.656   J-Link script file function InitTarget() returned with error code -1
+T7ED0 001:947.669   InitTarget() end - Took 310ms
+T7ED0 001:947.676 - 883.277ms 
+T7ED0 001:947.689 JLINK_GetIdData(pIdData)
+T7ED0 001:948.490   InitTarget() start
+T7ED0 001:948.501    J-Link Script File: Executing InitTarget()
+T7ED0 001:948.949   JTAG selected. Identifying JTAG Chain...
+T7ED0 001:950.524   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 001:951.051   Error: Scanning JTAG chain failed.
+T7ED0 001:951.059   Can not attach to CPU. Trying connect under reset.
+T7ED0 002:151.788   
+  ***** Warning: 
+T7ED0 002:151.826   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 002:202.074   JTAG selected. Identifying JTAG Chain...
+T7ED0 002:204.413   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 002:205.367   Error: Scanning JTAG chain failed.
+T7ED0 002:205.419   Connecting to CPU via connect under reset failed.
+T7ED0 002:257.190   
+  ***** Error: 
+T7ED0 002:257.259   J-Link script file function InitTarget() returned with error code -1
+T7ED0 002:257.302   InitTarget() end - Took 308ms
+T7ED0 002:257.329   Connect failed. Resetting via Reset pin and trying again.
+T7ED0 002:458.904   
+  ***** Warning: 
+T7ED0 002:458.935   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 002:520.742   InitTarget() start
+T7ED0 002:520.840    J-Link Script File: Executing InitTarget()
+T7ED0 002:521.762   JTAG selected. Identifying JTAG Chain...
+T7ED0 002:524.053   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 002:524.984   Error: Scanning JTAG chain failed.
+T7ED0 002:525.064   Can not attach to CPU. Trying connect under reset.
+T7ED0 002:726.852   
+  ***** Warning: 
+T7ED0 002:726.888   RESET (pin 15) high, but should be low. Please check target hardware.
+T7ED0 002:777.381   JTAG selected. Identifying JTAG Chain...
+T7ED0 002:779.730   TotalIRLen = ?, IRPrint = 0x..000000000000000000000000
+T7ED0 002:780.532   Error: Scanning JTAG chain failed.
+T7ED0 002:780.569   Connecting to CPU via connect under reset failed.
+T7ED0 002:831.398   
+  ***** Error: 
+T7ED0 002:831.494   J-Link script file function InitTarget() returned with error code -1
+T7ED0 002:831.548   InitTarget() end - Took 310ms
+T7ED0 002:831.581 - 883.890ms 
+T7ED0 002:840.497 JLINK_GetFirmwareString(...)
+T7ED0 002:840.520 - 0.022ms 
+T7ED0 012:243.636 JLINK_Close()
+T7ED0 012:252.453 - 8.816ms
+T7ED0 012:252.467   
+T7ED0 012:252.471   Closed

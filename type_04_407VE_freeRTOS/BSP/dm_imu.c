@@ -90,17 +90,17 @@ void imu_read_reg(uint8_t reg_id)
 	imu_send_cmd(reg_id, CMD_READ, 0);
 }
 
-void imu_reboot()
+void imu_reboot(void)
 {
 	imu_write_reg(REBOOT_IMU, 0);
 }
 
-void imu_accel_calibration()
+void imu_accel_calibration(void)
 {
 	imu_write_reg(ACCEL_CALI, 0);
 }
 
-void imu_gyro_calibration()
+void imu_gyro_calibration(void)
 {
 	imu_write_reg(GYRO_CALI, 0);
 }
@@ -117,12 +117,12 @@ void imu_set_active_mode_delay(uint32_t delay)
 }
 
 //设置成主动模式
-void imu_change_to_active()
+void imu_change_to_active(void)
 {
 	imu_write_reg(CHANGE_ACTIVE, 1);
 }
 
-void imu_change_to_request()
+void imu_change_to_request(void)
 {
 	imu_write_reg(CHANGE_ACTIVE, 0);
 }
@@ -142,40 +142,40 @@ void imu_set_mst_id(uint8_t mst_id)
 	imu_write_reg(SET_MST_ID, mst_id);
 }
 
-void imu_save_parameters()
+void imu_save_parameters(void)
 {
 	imu_write_reg(SAVE_PARAM, 0);
 }
 
-void imu_restore_settings()
+void imu_restore_settings(void)
 {
 	imu_write_reg(RESTORE_SETTING, 0);
 }
 
 
-void imu_request_accel()
+void imu_request_accel(void)
 {
 	imu_read_reg(ACCEL_DATA);
 }
 
-void imu_request_gyro()
+void imu_request_gyro(void)
 {
 	imu_read_reg(GYRO_DATA);
 }
 
-void imu_request_euler()
+void imu_request_euler(void)
 {
 	imu_read_reg(EULER_DATA);
 }
 
-void imu_request_quat()
+void imu_request_quat(void)
 {
 	imu_read_reg(QUAT_DATA);
 }
 
 
 
-void IMU_UpdateAccel(uint8_t* pData)
+static void IMU_UpdateAccel(const uint8_t *pData)
 {
 	uint16_t accel[3];
 	
@@ -189,7 +189,7 @@ void IMU_UpdateAccel(uint8_t* pData)
 	
 }
 
-void IMU_UpdateGyro(uint8_t* pData)
+static void IMU_UpdateGyro(const uint8_t *pData)
 {
 	uint16_t gyro[3];
 	
@@ -203,7 +203,7 @@ void IMU_UpdateGyro(uint8_t* pData)
 }
 
 
-void IMU_UpdateEuler(uint8_t* pData)
+static void IMU_UpdateEuler(const uint8_t *pData)
 {
 	int euler[3];
 	
@@ -217,7 +217,7 @@ void IMU_UpdateEuler(uint8_t* pData)
 }
 
 
-void IMU_UpdateQuaternion(uint8_t* pData)
+static void IMU_UpdateQuaternion(const uint8_t *pData)
 {
 	int w = pData[1] << 6 | ((pData[2] & 0xF8) >> 2);
 	int x = (pData[2] & 0x03) << 12 | (pData[3] << 4) | ((pData[4] & 0xF0) >> 4);
@@ -230,8 +230,12 @@ void IMU_UpdateQuaternion(uint8_t* pData)
 	imu.q[3] = uint_to_float(z, Quaternion_MIN, Quaternion_MAX, 14);
 }
 
-void IMU_UpdateData(uint8_t* pData)
+void IMU_UpdateData(const uint8_t *pData)
 {
+	if(pData == NULL)
+	{
+		return;
+	}
 
 	switch(pData[0])
 	{
