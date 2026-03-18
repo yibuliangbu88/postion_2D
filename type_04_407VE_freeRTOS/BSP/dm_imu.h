@@ -92,6 +92,44 @@ typedef struct
 
 extern imu_t imu;
 
+/*
+ * IMU 最近一次接收帧追踪信息。
+ * 用于在调试窗口中直接确认：
+ * 1. 最近收到的是哪一类数据
+ * 2. 原始 8 字节内容是什么
+ * 3. 解析前的原始 16bit 数据是什么
+ */
+typedef struct
+{
+	uint8_t last_frame[8];
+	uint8_t last_frame_type;
+	uint8_t last_frame_len;
+	uint8_t update_count;
+	uint16_t raw_word[4];
+	uint32_t last_update_tick;
+} imu_rx_trace_t;
+
+/*
+ * IMU 最近一次发送命令追踪信息。
+ * 用于确认主控到底给 IMU 发了什么、HAL 是否发送成功。
+ */
+typedef struct
+{
+	uint8_t last_frame[8];
+	uint8_t last_reg_id;
+	uint8_t last_access;
+	uint8_t reserved;
+	uint32_t last_data;
+	uint32_t tx_ok_count;
+	uint32_t tx_err_count;
+	uint32_t last_hal_status;
+	uint32_t last_hal_error;
+	uint32_t last_tx_tick;
+} imu_tx_trace_t;
+
+extern volatile imu_rx_trace_t imuRxTrace;
+extern volatile imu_tx_trace_t imuTxTrace;
+
 void imu_init(uint8_t can_id,uint8_t mst_id,CAN_HandleTypeDef *hfdcan);
 void imu_write_reg(uint8_t reg_id,uint32_t data);
 void imu_read_reg(uint8_t reg_id);

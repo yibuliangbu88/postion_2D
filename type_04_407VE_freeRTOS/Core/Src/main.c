@@ -1,4 +1,4 @@
-/* USER CODE BEGIN Header */
+﻿/* USER CODE BEGIN Header */
 /**
   ******************************************************************************
   * @file           : main.c
@@ -119,12 +119,25 @@ volatile uint16_t g_uart_last_rx_len = 0U;
 volatile uint16_t g_uart_last_cmd_pos = 0U;
 int rst_temp = 0;
 volatile uint32_t g_main_boot_stage = 0U;
+volatile uint32_t g_as5048_isr_10k_cnt = 0U;
+volatile uint32_t g_as5048_isr_spi1_read_cnt = 0U;
+volatile uint32_t g_as5048_isr_spi2_read_cnt = 0U;
+volatile uint8_t g_as5048_isr_timer_started = 0U;
+volatile uint32_t g_as5048_isr_timer_start_fail_cnt = 0U;
+volatile uint32_t g_clk_diag_stage = 0U;
+volatile uint32_t g_clk_diag_osc_status = 0U;
+volatile uint32_t g_clk_diag_clk_status = 0U;
+volatile uint32_t g_clk_diag_hse_ready = 0U;
+volatile uint32_t g_clk_diag_pll_ready = 0U;
+volatile uint32_t g_clk_diag_sysclk_src = 0U;
+volatile uint32_t g_clk_diag_fallback_used = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
+static void App_StartAs5048DiagTimer(void);
 
 /* USER CODE END PFP */
 
@@ -139,6 +152,7 @@ void MX_FREERTOS_Init(void);
   */
 int main(void)
 {
+
   /* USER CODE BEGIN 1 */
 
   /* USER CODE END 1 */
@@ -147,7 +161,6 @@ int main(void)
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
-  g_main_boot_stage = 1U;
 
   /* USER CODE BEGIN Init */
 
@@ -171,15 +184,13 @@ int main(void)
   MX_SPI1_Init();
   MX_SPI2_Init();
   MX_CAN2_Init();
-  #if (APP_I2C2_INIT_ENABLE != 0U)
   MX_I2C2_Init();
-  #endif
-  g_main_boot_stage = 2U;
   /* USER CODE BEGIN 2 */
   /* UART1 RX DMA + IDLE is started in message task after scheduler starts. */
 	#if (APP_EARLY_SENSOR_INIT_ENABLE != 0U)
     AS5048_init(1,&hspi1,GPIOA,GPIO_PIN_4);
     AS5048_init(2,&hspi2,GPIOB,GPIO_PIN_12);
+    AS5048_Debug_RunBootSelfTest();
     
     imu_init(0x01, 0x00, &hcan1);
     imu_change_to_request();
@@ -188,6 +199,10 @@ int main(void)
     VL6180X_ConfigureDefault();
     
     can_filter_init();
+#endif
+
+#if ((APP_EARLY_SENSOR_INIT_ENABLE != 0U) && (APP_AS5048_ISR_DIAG_ENABLE != 0U))
+    App_StartAs5048DiagTimer();
 #endif
 	/* Legacy timer-driven IM_TEST path is disabled in RTOS architecture.
 	   RTOS task threads now handle IMU/encoder/lidar/fusion processing. */
@@ -205,18 +220,16 @@ int main(void)
   /* USER CODE END 2 */
 
   /* Init scheduler */
-  g_main_boot_stage = 30U;
-  osKernelInitialize();  /* Call init function for freertos objects (in freertos.c) */
-  g_main_boot_stage = 31U;
-  g_main_boot_stage = 32U;
+  osKernelInitialize();
+
+  /* Call init function for freertos objects (in cmsis_os2.c) */
   MX_FREERTOS_Init();
-  g_main_boot_stage = 33U;
 
   /* Start scheduler */
-  g_main_boot_stage = 34U;
   osKernelStart();
-  g_main_boot_stage = 35U;
+
   /* We should never get here as control is now taken by the scheduler */
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
@@ -244,15 +257,23 @@ void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  HAL_StatusTypeDef osc_status;
+  HAL_StatusTypeDef clk_status;
 
-  /** Configure the main internal regulator output voltage
-  */
+  g_clk_diag_stage = 1U;
+  g_clk_diag_osc_status = 0U;
+  g_clk_diag_clk_status = 0U;
+  g_clk_diag_hse_ready = 0U;
+  g_clk_diag_pll_ready = 0U;
+  g_clk_diag_sysclk_src = 0U;
+  g_clk_diag_fallback_used = 0U;
+
+  /** Configure the main internal regulator output voltage */
   __HAL_RCC_PWR_CLK_ENABLE();
   __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-  /** Initializes the RCC Oscillators according to the specified parameters
-  * in the RCC_OscInitTypeDef structure.
-  */
+  /** Primary path: HSE + PLL (25MHz crystal expected). */
+  g_clk_diag_stage = 2U;
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
@@ -261,13 +282,43 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLN = 336;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
   RCC_OscInitStruct.PLL.PLLQ = 7;
-  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+
+  osc_status = HAL_RCC_OscConfig(&RCC_OscInitStruct);
+  g_clk_diag_osc_status = (uint32_t)osc_status;
+  g_clk_diag_hse_ready = ((RCC->CR & RCC_CR_HSERDY) != 0U) ? 1U : 0U;
+  g_clk_diag_pll_ready = ((RCC->CR & RCC_CR_PLLRDY) != 0U) ? 1U : 0U;
+
+  if (osc_status != HAL_OK)
   {
-    Error_Handler();
+    /** Fallback path: HSI + PLL, keeps board debuggable. */
+    g_clk_diag_stage = 3U;
+    g_clk_diag_fallback_used = 1U;
+
+    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+    RCC_OscInitStruct.HSEState = RCC_HSE_OFF;
+    RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+    RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+    RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+    RCC_OscInitStruct.PLL.PLLM = 16;
+    RCC_OscInitStruct.PLL.PLLN = 336;
+    RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
+    RCC_OscInitStruct.PLL.PLLQ = 7;
+
+    osc_status = HAL_RCC_OscConfig(&RCC_OscInitStruct);
+    g_clk_diag_osc_status = (uint32_t)osc_status;
+    g_clk_diag_hse_ready = ((RCC->CR & RCC_CR_HSERDY) != 0U) ? 1U : 0U;
+    g_clk_diag_pll_ready = ((RCC->CR & RCC_CR_PLLRDY) != 0U) ? 1U : 0U;
+
+    if (osc_status != HAL_OK)
+    {
+      g_clk_diag_stage = 0xE1U;
+      Error_Handler();
+    }
   }
 
-  /** Initializes the CPU, AHB and APB buses clocks
-  */
+  /** Configure AHB/APB clocks and switch SYSCLK to PLL. */
+  g_clk_diag_stage = 4U;
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
@@ -275,14 +326,64 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV4;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV2;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5) != HAL_OK)
+  clk_status = HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5);
+  g_clk_diag_clk_status = (uint32_t)clk_status;
+  g_clk_diag_sysclk_src = __HAL_RCC_GET_SYSCLK_SOURCE();
+
+  if (clk_status != HAL_OK)
   {
+    g_clk_diag_stage = 0xE2U;
     Error_Handler();
   }
+
+  g_clk_diag_stage = 5U;
 }
 
 /* USER CODE BEGIN 4 */
-//void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) //已弃�?
+static void App_StartAs5048DiagTimer(void)
+{
+#if (APP_AS5048_ISR_DIAG_ENABLE != 0U)
+  uint32_t tim_clk_hz;
+  uint32_t pclk2_hz;
+  uint32_t counter_clk_hz = 1000000U;
+  uint32_t prescaler;
+  uint32_t period;
+
+  pclk2_hz = HAL_RCC_GetPCLK2Freq();
+  tim_clk_hz = pclk2_hz;
+  if ((RCC->CFGR & RCC_CFGR_PPRE2) != RCC_HCLK_DIV1)
+  {
+    tim_clk_hz = pclk2_hz * 2U;
+  }
+
+  if ((APP_AS5048_ISR_DIAG_FREQ_HZ == 0U) ||
+      (tim_clk_hz < counter_clk_hz) ||
+      (counter_clk_hz < APP_AS5048_ISR_DIAG_FREQ_HZ))
+  {
+    g_as5048_isr_timer_start_fail_cnt++;
+    return;
+  }
+
+  prescaler = (tim_clk_hz / counter_clk_hz) - 1U;
+  period = (counter_clk_hz / APP_AS5048_ISR_DIAG_FREQ_HZ) - 1U;
+
+  __HAL_TIM_DISABLE(&htim11);
+  __HAL_TIM_SET_PRESCALER(&htim11, prescaler);
+  __HAL_TIM_SET_AUTORELOAD(&htim11, period);
+  __HAL_TIM_SET_COUNTER(&htim11, 0U);
+  __HAL_TIM_CLEAR_FLAG(&htim11, TIM_FLAG_UPDATE);
+
+  if (HAL_TIM_Base_Start_IT(&htim11) == HAL_OK)
+  {
+    g_as5048_isr_timer_started = 1U;
+  }
+  else
+  {
+    g_as5048_isr_timer_start_fail_cnt++;
+  }
+#endif
+}
+//void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) //已弃�?
 //{
 //			while  (huart->Instance == USART1)
 //		{
@@ -295,7 +396,7 @@ void SystemClock_Config(void)
 //				USART1_RX_STA++;
 //			HAL_UART_Receive_DMA(&huart1,aRxBuffer1,1);
 //			if (USART1_RX_STA > 100) USART1_RX_STA = 0;  //
-//			if (USART1_RX_BUF[0] == 0x0F && USART1_RX_BUF[7] == 0xAA && USART1_RX_STA == 8)	//�?测包头包尾以及数据包长度
+//			if (USART1_RX_BUF[0] == 0x0F && USART1_RX_BUF[7] == 0xAA && USART1_RX_STA == 8)	//�?测包头包尾以及数据包长度
 //			{
 //				DATARELOAD(USART1_RX_BUF);
 //				receivefactor[1]=1;
@@ -310,7 +411,7 @@ void SystemClock_Config(void)
 //		}
 //}
 
-//接收函数v2 0602更新后不再使�?
+//接收函数v2 0602更新后不再使�?
 //void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart){
 //	if(huart->Instance == USART1){
 //		if(0x0F==rcv_buf[0]&&0xAA==rcv_buf[7]){
@@ -459,7 +560,7 @@ void ClearUARTErrors(USART_TypeDef *USARTx) {
     if (USARTx->SR & USART_SR_PE) {
         (void)USARTx->DR;
     }
-    // 清除帧错�?
+    // 清除帧错�?
     if (USARTx->SR & USART_SR_FE) {
         (void)USARTx->DR;
     }
@@ -475,12 +576,11 @@ void ClearUARTErrors(USART_TypeDef *USARTx) {
     USARTx->CR1 |= USART_CR1_UE;
     // 重新使能错误中断
     USARTx->CR3 |= USART_CR3_EIE;
-    // 重新使能接收超过FIFO阈�?�中�?
+    // 重新使能接收超过FIFO阈�?�中�?
     USARTx->CR3 |= USART_CR3_RXFTIE;
 		// 重新打开串口接收
 		HAL_UART_Receive_DMA(&huart1,rcv_buf,sizeof(rcv_buf));
 }
-
 
 /* USER CODE END 4 */
 
@@ -501,8 +601,18 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     HAL_IncTick();
   }
   /* USER CODE BEGIN Callback 1 */
-  /* Keep callback minimal for RTOS scheduling fairness.
-     Avoid heavy sensor/computation work in timer ISR context. */
+#if (APP_AS5048_ISR_DIAG_ENABLE != 0U)
+  if (htim->Instance == TIM11)
+  {
+    /* Diagnostic path: high-rate direct sensor read in ISR. */
+    AS5048_getREGValue(1);
+    g_as5048_isr_spi1_read_cnt++;
+    AS5048_getREGValue(2);
+    g_as5048_isr_spi2_read_cnt++;
+    g_as5048_isr_10k_cnt++;
+    return;
+  }
+#endif
   (void)htim;
   /* USER CODE END Callback 1 */
 }
@@ -538,33 +648,3 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

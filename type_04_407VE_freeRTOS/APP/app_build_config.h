@@ -1,4 +1,4 @@
-﻿#ifndef APP_BUILD_CONFIG_H
+#ifndef APP_BUILD_CONFIG_H
 #define APP_BUILD_CONFIG_H
 
 /*
@@ -29,7 +29,7 @@
  * 0: disable to avoid blocking boot when sensors are absent.
  */
 #ifndef APP_EARLY_SENSOR_INIT_ENABLE
-#define APP_EARLY_SENSOR_INIT_ENABLE    (0U)
+#define APP_EARLY_SENSOR_INIT_ENABLE    (1U)
 #endif
 
 
@@ -47,6 +47,41 @@
  */
 #ifndef APP_I2C2_INIT_ENABLE
 #define APP_I2C2_INIT_ENABLE          (0U)
+#endif
+
+/* High-rate AS5048 diagnostic sampling in timer ISR.
+ * 1: enable TIM11 interrupt sampling path.
+ * 0: disable ISR sampling and keep task-only sampling.
+ */
+#ifndef APP_AS5048_ISR_DIAG_ENABLE
+#define APP_AS5048_ISR_DIAG_ENABLE     (0U)
+#endif
+
+/* Target sampling frequency for AS5048 ISR diagnostic path. */
+#ifndef APP_AS5048_ISR_DIAG_FREQ_HZ
+#define APP_AS5048_ISR_DIAG_FREQ_HZ    (100U)
+#endif
+
+/* AS5047P SPI channel enable switches.
+ * 1: channel enabled
+ * 0: channel disabled
+ */
+#ifndef APP_AS5047_SPI1_ENABLE
+#define APP_AS5047_SPI1_ENABLE         (1U)
+#endif
+#ifndef APP_AS5047_SPI2_ENABLE
+#define APP_AS5047_SPI2_ENABLE         (1U)
+#endif
+
+/* AS5047P boot command:
+ * send one raw 16-bit word right after AS5048_init().
+ * User requirement: send 0x0001 at power-on.
+ */
+#ifndef APP_AS5047_SEND_BOOT_WORD_ENABLE
+#define APP_AS5047_SEND_BOOT_WORD_ENABLE  (0U)
+#endif
+#ifndef APP_AS5047_BOOT_WORD
+#define APP_AS5047_BOOT_WORD              (0x0001U)
 #endif
 #endif /* APP_BUILD_CONFIG_H */
 

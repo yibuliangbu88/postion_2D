@@ -18,6 +18,8 @@
 /* USER CODE END Header */
 
 /* Includes ------------------------------------------------------------------*/
+#include "FreeRTOS.h"
+#include "task.h"
 #include "main.h"
 #include "cmsis_os.h"
 
@@ -53,20 +55,19 @@
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
 /* Debug heartbeat counters for message task liveness observation.
-   用于观察message任务存活状态的心跳计数器�?*/
+   用于观察message任务存活状�?�的心跳计数器�??*/
 volatile uint32_t g_message_task_heartbeat = 0U;
 volatile uint32_t g_message_task_last_tick = 0U;
 volatile uint32_t g_message_task_create_ok = 0U;
 volatile uint32_t g_message_task_entry_cnt = 0U;
 volatile uint32_t g_message_task_init_done = 0U;
 /* USER CODE END Variables */
-
 /* Definitions for defaultTask */
 osThreadId_t defaultTaskHandle;
 const osThreadAttr_t defaultTask_attributes = {
   .name = "defaultTask",
   .stack_size = 128 * 4,
-  .priority = (osPriority_t)osPriorityNormal,
+  .priority = (osPriority_t) osPriorityNormal,
 };
 
 /* Private function prototypes -----------------------------------------------*/
@@ -92,7 +93,7 @@ const osThreadAttr_t Mesage_Task_attributes = {
 };
 
 /* Encoder task object.
-   编码器任务对象�?*/
+   编码器任务对象�??*/
 osThreadId_t ENCODETaskHandle;
 const osThreadAttr_t ENCODETask_attributes = {
   .name = "ENCODE_Task",
@@ -127,7 +128,7 @@ void lidar_Task(void *argument);
 void fusion_Task(void *argument);
 
 /* UART DMA idle-frame handler implemented in main.c.
-   main.c中的UART DMA空闲帧处理函数�?*/
+   main.c中的UART DMA空闲帧处理函数�??*/
 extern int Rcv_DealData(void);
 extern void Uart1_RxStart(void);
 /* USER CODE END FunctionPrototypes */
@@ -142,8 +143,7 @@ void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
   * @param  None
   * @retval None
   */
-void MX_FREERTOS_Init(void)
-{
+void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
   /* USER CODE END Init */
 
@@ -164,17 +164,16 @@ void MX_FREERTOS_Init(void)
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
-  /* Step 1/6: create default framework task.
-     �?步：创建系统默认任务�?*/
+  /* creation of defaultTask */
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* Step 2/6: create IMU task (500Hz) for attitude/slip data.
-     �?步：创建IMU任务�?00Hz），输出姿态与打滑信息�?*/
+     �?步：创建IMU任务�?00Hz），输出姿�?�与打滑信息�?*/
   IMUTaskHandle = osThreadNew(imu_Task, NULL, &IMUTask_attributes);
 
   /* Step 3/6: create message task for mode/config/periodic send.
-     �?步：创建消息任务，处理模式切�?配置/周期发送�?*/
+     �?步：创建消息任务，处理模式切�?配置/周期发�?��??*/
   Mesage_TaskHandle = osThreadNew(message_Task, NULL, &Mesage_Task_attributes);
   g_message_task_create_ok = (Mesage_TaskHandle != NULL) ? 1U : 0U;
 
@@ -198,6 +197,7 @@ void MX_FREERTOS_Init(void)
   /* USER CODE BEGIN RTOS_EVENTS */
   /* add events, ... */
   /* USER CODE END RTOS_EVENTS */
+
 }
 
 /* USER CODE BEGIN Header_StartDefaultTask */
@@ -209,14 +209,15 @@ void MX_FREERTOS_Init(void)
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
-  uint32_t last_hb = 0U;
+  uint32_t last_hb = g_message_task_heartbeat;
   uint32_t stagnant_ticks = 0U;
 
-  /* Step 1: initialize USB device stack.
-     �?步：初始化USB设备协议栈�?*/
+  /* init code for USB_DEVICE */
   MX_USB_DEVICE_Init();
-
   /* USER CODE BEGIN StartDefaultTask */
+  /* Fallback watchdog state for message-task heartbeat.
+     message task heartbeat fallback state variables. */
+
   /* Step 2: keep task alive with minimal CPU usage.
      �?步：保持任务存活并降低CPU占用�?*/
   for (;;)
@@ -225,7 +226,7 @@ void StartDefaultTask(void *argument)
      * Fallback service window:
      * if message task heartbeat is not moving for a while,
      * do one lightweight UART parse + message process here.
-     * 兜底机制：若message任务心跳长时间不变化�?     * 则在defaultTask中执行一次轻量级串口解析与消息处理�?     */
+     * 兜底机制：若message任务心跳长时间不变化�?     * 则在defaultTask中执行一次轻量级串口解析与消息处理�??     */
     if (g_message_task_heartbeat == last_hb)
     {
       stagnant_ticks++;
@@ -244,7 +245,7 @@ void StartDefaultTask(void *argument)
     }
 
     /* Delay one tick to avoid busy loop.
-       延时1个tick，避免空转�?*/
+       延时1个tick，避免空转�??*/
     osDelay(1);
   }
   /* USER CODE END StartDefaultTask */
@@ -255,7 +256,7 @@ void StartDefaultTask(void *argument)
 void imu_Task(void *argument)
 {
   /* Step 1: current design does not use task argument.
-     �?步：当前任务不使用入参�?*/
+     �?步：当前任务不使用入参�??*/
   (void)argument;
 
   /* Step 2: initialize periodic scheduling anchor tick.
@@ -263,7 +264,7 @@ void imu_Task(void *argument)
   uint32_t next_wake_tick = osKernelGetTickCount();
 
   /* Step 3: initialize IMU app in task context.
-     �?步：在任务上下文初始化IMU应用层�?*/
+     �?步：在任务上下文初始化IMU应用层�??*/
   IMU_App_Init();
 
   /* Step 4: run at fixed 500Hz.
@@ -271,15 +272,15 @@ void imu_Task(void *argument)
   for (;;)
   {
     /* 4.1 Execute one IMU processing step.
-       4.1 执行一次IMU处理�?*/
+       4.1 执行�?次IMU处理�?*/
     IMU_App_TaskStep();
 
     /* 4.2 Move target wake tick by one task period.
-       4.2 将目标唤醒tick推进一个周期�?*/
+       4.2 将目标唤醒tick推进�?个周期�??*/
     next_wake_tick += IMU_APP_TASK_PERIOD_MS;
 
     /* 4.3 Sleep until target tick for deterministic rate.
-       4.3 睡眠到目标tick，保证固定频率�?*/
+       4.3 睡眠到目标tick，保证固定频率�??*/
     (void)osDelayUntil(next_wake_tick);
   }
 }
@@ -287,7 +288,7 @@ void imu_Task(void *argument)
 void message_Task(void *argument)
 {
   /* Step 1: current design does not use task argument.
-     �?步：当前任务不使用入参�?*/
+     �?步：当前任务不使用入参�??*/
   (void)argument;
 
   /* Step 2: define runtime variables for periodic communication.
@@ -301,7 +302,7 @@ void message_Task(void *argument)
   int32_t pose_test_yaw_cdeg = 0;
 
   /* Step 3: initialize message app (queue + boot config + peripheral mode).
-     �?步：初始化消息应用（队列+上电配置+外设模式）�?*/
+     �?步：初始化消息应用（队列+上电配置+外设模式）�??*/
   g_message_task_entry_cnt++;
   MessageApp_Init();
   /* Start UART RX after scheduler start to avoid IRQ storm at boot. */
@@ -313,7 +314,7 @@ void message_Task(void *argument)
   send_time_ms = MessageApp_GetSendTimeMs();
 
   /* Step 5: protect against invalid SEND_TIME value.
-     �?步：对非法SEND_TIME进行保护回退�?*/
+     �?步：对非法SEND_TIME进行保护回�??�?*/
   if ((send_time_ms < MESSAGE_APP_SEND_TIME_MIN_MS) ||
       (send_time_ms > MESSAGE_APP_SEND_TIME_MAX_MS))
   {
@@ -321,7 +322,7 @@ void message_Task(void *argument)
   }
 
   /* Step 6: main service loop.
-     �?步：消息任务主循环�?*/
+     �?步：消息任务主循环�??*/
   for (;;)
   {
     g_message_task_heartbeat++;
@@ -332,7 +333,7 @@ void message_Task(void *argument)
     uint32_t now_tick = osKernelGetTickCount();
 
     /* 6.2 Poll UART DMA idle-frame parser in thread context.
-       6.2 在线程上下文轮询UART DMA空闲帧解析�?*/
+       6.2 在线程上下文轮询UART DMA空闲帧解析�??*/
     (void)Rcv_DealData();
 
     /* 6.3 Process pending mode/config requests.
@@ -340,7 +341,7 @@ void message_Task(void *argument)
     MessageApp_Process();
 
     /* 6.4 Send periodic fusion data frame when period elapsed.
-       6.4 到达发送周期后，发送心�?数据帧�?*/
+       6.4 到达发�?�周期后，发送心�?数据帧�??*/
     if ((now_tick - last_send_tick) >= send_time_ms)
     {
       /* 6.4.1 Build one fused telemetry payload (X/Y/yaw/slip/state).
@@ -364,7 +365,7 @@ void message_Task(void *argument)
         int32_t fusion_text_len;
 
       /* 6.4.2 Read current fusion snapshot from fusion module.
-         6.4.2 使用协议固定ID发送CAN帧�?*/
+         6.4.2 使用协议固定ID发�?�CAN帧�??*/
         Fusion_App_GetState(&fusion_state);
 
         x_mm = (int32_t)(fusion_state.pos_world_x_mm);
@@ -509,7 +510,7 @@ void message_Task(void *argument)
       }
 
       /* 6.4.6 Update timestamp of latest transmission.
-         6.4.6 更新最新发送时间戳�?*/
+         6.4.6 更新�?新发送时间戳�?*/
       last_send_tick = now_tick;
     }
 
@@ -522,7 +523,7 @@ void message_Task(void *argument)
 void encode_Task(void *argument)
 {
   /* Step 1: current design does not use task argument.
-     �?步：当前任务不使用入参�?*/
+     �?步：当前任务不使用入参�??*/
   (void)argument;
 
   /* Step 2: initialize periodic scheduling anchor tick.
@@ -530,19 +531,19 @@ void encode_Task(void *argument)
   uint32_t next_wake_tick = osKernelGetTickCount();
 
   /* Step 3: initialize encoder app.
-     �?步：初始化编码器应用层�?*/
+     �?步：初始化编码器应用层�??*/
   Encode_App_Init();
 
   /* Step 4: run encoder update at fixed 500Hz.
-     �?步：以固�?00Hz运行编码器更新�?*/
+     �?步：以固�?00Hz运行编码器更新�??*/
   for (;;)
   {
     /* 4.1 Execute one encoder update step.
-       4.1 执行一次编码器更新�?*/
+       4.1 执行�?次编码器更新�?*/
     Encode_App_TaskStep();
 
     /* 4.2 Move target wake tick by one period.
-       4.2 将目标唤醒tick推进一个周期�?*/
+       4.2 将目标唤醒tick推进�?个周期�??*/
     next_wake_tick += ENCODE_APP_TASK_PERIOD_MS;
 
     /* 4.3 Sleep until target tick.
@@ -554,7 +555,7 @@ void encode_Task(void *argument)
 void lidar_Task(void *argument)
 {
   /* Step 1: current design does not use task argument.
-     �?步：当前任务不使用入参�?*/
+     �?步：当前任务不使用入参�??*/
   (void)argument;
 
   /* Step 2: initialize periodic scheduling anchor tick.
@@ -562,7 +563,7 @@ void lidar_Task(void *argument)
   uint32_t next_wake_tick = osKernelGetTickCount();
 
   /* Step 3: initialize LiDAR/ToF app.
-     �?步：初始化LiDAR/ToF应用层�?*/
+     �?步：初始化LiDAR/ToF应用层�??*/
   Lidar_App_Init();
 
   /* Step 4: run ground-distance acquisition at fixed 500Hz.
@@ -570,11 +571,11 @@ void lidar_Task(void *argument)
   for (;;)
   {
     /* 4.1 Execute one ToF measurement/update step.
-       4.1 执行一次ToF测距/状态更新�?*/
+       4.1 执行�?次ToF测距/状�?�更新�??*/
     Lidar_App_TaskStep();
 
     /* 4.2 Move target wake tick by one period.
-       4.2 将目标唤醒tick推进一个周期�?*/
+       4.2 将目标唤醒tick推进�?个周期�??*/
     next_wake_tick += LIDAR_APP_TASK_PERIOD_MS;
 
     /* 4.3 Sleep until target tick.
@@ -586,7 +587,7 @@ void lidar_Task(void *argument)
 void fusion_Task(void *argument)
 {
   /* Step 1: current design does not use task argument.
-     �?步：当前任务不使用入参�?*/
+     �?步：当前任务不使用入参�??*/
   (void)argument;
 
   /* Step 2: initialize periodic scheduling anchor tick.
@@ -602,11 +603,11 @@ void fusion_Task(void *argument)
   for (;;)
   {
     /* 4.1 Execute one fusion cycle (IMU + encoder + ToF).
-       4.1 执行一次融合周期（IMU + 编码�?+ ToF）�?*/
+       4.1 执行�?次融合周期（IMU + 编码�?+ ToF）�??*/
     Fusion_App_TaskStep();
 
     /* 4.2 Move target wake tick by one period.
-       4.2 将目标唤醒tick推进一个周期�?*/
+       4.2 将目标唤醒tick推进�?个周期�??*/
     next_wake_tick += FUSION_APP_TASK_PERIOD_MS;
 
     /* 4.3 Sleep until target tick.
@@ -615,9 +616,4 @@ void fusion_Task(void *argument)
   }
 }
 /* USER CODE END Application */
-
-
-
-
-
 

@@ -1,8 +1,9 @@
-#include "encode_app.h"
+﻿#include "encode_app.h"
 
 #include "AS5048.h"
 #include "dm_imu.h"
 #include "cmsis_os.h"
+#include "app_build_config.h"
 
 #include <math.h>
 #include <string.h>
@@ -49,13 +50,7 @@ static float g_radius_id1_mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
 static float g_radius_id2_mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
 static float g_wheel_angle_deg = ENCODE_APP_WHEEL_ANGLE_DEG;
 
-/* Previous absolute angles (for wrap-safe delta).
- * 上一周期绝对角度（用于回卷安全差分）。 */
-static int32_t g_prev_angle_cnt_id1 = 0;
-static int32_t g_prev_angle_cnt_id2 = 0;
-/* Whether previous angles are initialized.
- * 上一周期角度是否完成初始化。 */
-static uint8_t g_angle_initialized = 0U;
+/* Delta comes from AS5048_dataUpdate(). No local previous-angle cache is needed. */
 
 /**
  * @brief Clamp float into [min_v, max_v].
@@ -251,11 +246,6 @@ void Encode_App_Init(void)
   g_radius_id1_mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
   g_radius_id2_mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
   g_wheel_angle_deg = ENCODE_APP_WHEEL_ANGLE_DEG;
-  /* Reset previous counts.
-   * 清零上一帧角度。 */
-  g_prev_angle_cnt_id1 = 0;
-  g_prev_angle_cnt_id2 = 0;
-  g_angle_initialized = 0U;
 
   /* Unlock after reset.
    * 重置完成后解锁。 */
@@ -266,14 +256,21 @@ void Encode_App_Init(void)
 
   /* Trigger first sensor refresh.
    * 主动读取一次编码器数据。 */
+  #if (APP_AS5048_ISR_DIAG_ENABLE == 0U)
   AS5048_getREGValue(ENCODE_APP_SENSOR_ID_1);
   AS5048_getREGValue(ENCODE_APP_SENSOR_ID_2);
+  #endif
 
-  /* Seed previous angle with current absolute angle.
-   * 用当前绝对角度初始化上一帧角度。 */
-  g_prev_angle_cnt_id1 = AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle;
-  g_prev_angle_cnt_id2 = AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle;
-  g_angle_initialized = 1U;
+  /* Seed AS5048 incremental baseline to avoid first-cycle jump. */
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].last_angle = AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle;
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].total_angle = AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle;
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].cirle = 0;
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].delta_dis = 0;
+
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].last_angle = AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle;
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].total_angle = AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle;
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].cirle = 0;
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].delta_dis = 0;
 }
 
 void Encode_App_TaskStep(void)
@@ -286,10 +283,6 @@ void Encode_App_TaskStep(void)
    * 回卷修正后的计数增量。 */
   int32_t raw1;
   int32_t raw2;
-  /* Current absolute angles.
-   * 当前绝对角度计数。 */
-  int32_t cur_angle_id1;
-  int32_t cur_angle_id2;
   /* Wheel tangential increments.
    * 两轮切向位移增量。 */
   float d1_mm;
@@ -309,32 +302,18 @@ void Encode_App_TaskStep(void)
 
   /* Refresh absolute angle from both AS5048 sensors.
    * 刷新两路AS5048绝对角度。 */
+  #if (APP_AS5048_ISR_DIAG_ENABLE == 0U)
   AS5048_getREGValue(ENCODE_APP_SENSOR_ID_1);
   AS5048_getREGValue(ENCODE_APP_SENSOR_ID_2);
+  #endif
 
-  /* Read current angles from driver shadow data.
-   * 从驱动缓存读取当前角度。 */
-  cur_angle_id1 = AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle;
-  cur_angle_id2 = AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle;
+  /* Update AS5048 internal incremental states (delta_dis/total_angle/circle). */
+  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_1);
+  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_2);
 
-  /* First-cycle guard: only seed history, no odometry output.
-   * 首次保护：仅建立历史，不输出位移。 */
-  if (g_angle_initialized == 0U)
-  {
-    g_prev_angle_cnt_id1 = cur_angle_id1;
-    g_prev_angle_cnt_id2 = cur_angle_id2;
-    g_angle_initialized = 1U;
-    return;
-  }
-
-  /* Compute wrap-safe count deltas.
-   * 计算抗回卷计数差分。 */
-  raw1 = Encode_App_NormalizeDeltaCount(cur_angle_id1 - g_prev_angle_cnt_id1);
-  raw2 = Encode_App_NormalizeDeltaCount(cur_angle_id2 - g_prev_angle_cnt_id2);
-  /* Update previous absolute angle for next cycle.
-   * 更新历史角度供下一周期使用。 */
-  g_prev_angle_cnt_id1 = cur_angle_id1;
-  g_prev_angle_cnt_id2 = cur_angle_id2;
+  /* Use driver-provided incremental count directly. */
+  raw1 = Encode_App_NormalizeDeltaCount(AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].delta_dis);
+  raw2 = Encode_App_NormalizeDeltaCount(AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].delta_dis);
 
   /* Compute scale from count to mm.
    * 计算计数到毫米的比例。 */
@@ -346,8 +325,6 @@ void Encode_App_TaskStep(void)
   d1_mm = ((float)raw1) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
   d2_mm = ((float)raw2) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
 
-  /* Project to body and then world frame.
-   * 先投影到机体系，再旋转到世界系。 */
   Encode_App_AuxToBody(d1_mm, d2_mm, &dx_body_mm, &dy_body_mm);
   Encode_App_BodyToWorld(imu.yaw, dx_body_mm, dy_body_mm, &dx_world_mm, &dy_world_mm);
 

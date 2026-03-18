@@ -75,6 +75,3 @@ void Uart1_RxStart(void);
 #endif
 
 #endif /* __MAIN_H */
-
-
-
