@@ -1,4 +1,4 @@
-# Parameters:
+﻿# Parameters:
 # instance.parameter=value       #(type, mode) default = 'def value' : description : [min..max]
 #----------------------------------------------------------------------------------------------
 cpu0.FPU=0                                            # (bool  , init-time) default = '1'      : Set whether the model has VFP support

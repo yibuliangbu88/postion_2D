@@ -1,4 +1,3 @@
-
 /* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_chebyshev_distance_f64.c

@@ -1,0 +1,15 @@
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/queue.c
+type_04_407ve\queue.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\stdlib.h
+type_04_407ve\queue.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\string.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
+type_04_407ve\queue.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\stddef.h
+type_04_407ve\queue.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\stdint.h
+type_04_407ve\queue.o: ../Core/Inc/FreeRTOSConfig.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F/portmacro.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/mpu_wrappers.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/task.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/list.h
+type_04_407ve\queue.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h

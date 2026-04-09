@@ -1,4 +1,3 @@
-
 /* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_kulsinski_distance.c

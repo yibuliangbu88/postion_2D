@@ -1,4 +1,3 @@
-
 /* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_cosine_distance_f64.c

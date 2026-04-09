@@ -1,4 +1,3 @@
-
 /* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_braycurtis_distance_f16.c

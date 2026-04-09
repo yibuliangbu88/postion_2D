@@ -1,4 +1,3 @@
-
 /* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_boolean_distance.c

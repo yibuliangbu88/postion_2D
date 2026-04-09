@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 echo === start ===
 
 :: 只删编译输出，不删 .opt .uvoptx .uvprojx .uvguix.*

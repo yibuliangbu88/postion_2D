@@ -3,7 +3,7 @@
 
 /*
  * Sector map for STM32F407VE (512 KB Flash, Sector 0~7).
- * STM32F407VE（512 KB，Sector 0~7）扇区映射表。
+  * ?? Flash ???????????????
  */
 typedef struct
 {
@@ -29,13 +29,13 @@ static const BSP_FlashSectorMap_t kFlashSectorMap[] =
 
 /*
  * Convert address to sector id.
- * 根据地址查找对应扇区号。
+  * ?? Flash ???????????????
  *
- * Return value / 返回值:
+  * ?? Flash ???????????????
  * - Valid sector id (FLASH_SECTOR_x) on success.
- *   成功时返回合法扇区号（FLASH_SECTOR_x）。
+  * ?? Flash ???????????????
  * - 0xFFFFFFFF on failure.
- *   失败时返回 0xFFFFFFFF。
+  * ?? Flash ???????????????
  */
 static uint32_t BSP_FLASH_GetSectorByAddr(uint32_t addr)
 {
@@ -54,10 +54,10 @@ static uint32_t BSP_FLASH_GetSectorByAddr(uint32_t addr)
 
 /*
  * Check if programming would require 0->1 bit transition.
- * 检查写入是否会触发不允许的 0->1 位翻转。
+  * ?? Flash ???????????????
  *
  * Flash programming allows only 1->0 transitions.
- * Flash 编程仅允许 1->0，若存在 0->1 需求需先擦除扇区。
+  * ?? Flash ???????????????
  */
 static uint8_t BSP_FLASH_HasForbiddenBitTransition(uint32_t old_data, uint32_t new_data)
 {
@@ -66,10 +66,10 @@ static uint8_t BSP_FLASH_HasForbiddenBitTransition(uint32_t old_data, uint32_t n
 
 /*
  * Check whether [addr, addr + len - 1] is fully inside valid Flash space.
- * 检查区间 [addr, addr + len - 1] 是否完整落在有效 Flash 空间内。
+  * ?? Flash ???????????????
  *
  * This helper avoids integer overflow by converting to "distance-to-end" check.
- * 该函数通过“到末地址的距离”判断，避免 addr + len 发生整数溢出。
+  * ?? Flash ???????????????
  */
 static uint8_t BSP_FLASH_IsRangeValid(uint32_t addr, uint32_t len)
 {
@@ -201,7 +201,7 @@ HAL_StatusTypeDef BSP_FLASH_WriteBytes(uint32_t addr, const uint8_t *buf, uint32
 
   /*
    * Support zero-length write as success for easier upper-layer logic.
-   * 长度为 0 视为成功，简化上层调用流程。
+    * ?? Flash ???????????????
    */
   if (len == 0U)
   {
@@ -238,7 +238,7 @@ HAL_StatusTypeDef BSP_FLASH_WriteBytes(uint32_t addr, const uint8_t *buf, uint32
 
     /*
      * Merge user bytes into the target 32-bit word.
-     * 把用户数据按字节合并到目标 32 位字中。
+      * ?? Flash ???????????????
      */
     for (i = 0U; i < BSP_FLASH_WORD_SIZE; i++)
     {

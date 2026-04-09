@@ -1,4 +1,3 @@
-
 #if   (defined (ARMCM0))
   #include "system_ARMCM0.c"
 

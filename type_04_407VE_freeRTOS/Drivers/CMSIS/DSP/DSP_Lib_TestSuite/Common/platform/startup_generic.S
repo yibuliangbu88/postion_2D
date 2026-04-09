@@ -1,4 +1,3 @@
-
 #if defined (__CC_ARM)
   #if   (defined (ARM_MATH_CM0))
     #include "ARMCC\startup_armv6-m.s"

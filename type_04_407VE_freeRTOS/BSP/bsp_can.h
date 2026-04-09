@@ -1,12 +1,32 @@
 #ifndef BSP_CAN_H
 #define BSP_CAN_H
-
-/* Initialize CAN1 filter + start + RX0 notification.
- * 初始化 CAN1 滤波器并启动，开启 RX0 中断通知。 */
+#include "can.h"
+/* CAN BSP ??? */
 void can_filter_init(void);
-
-/* Initialize CAN2 filter + start + RX0 notification.
- * 初始化 CAN2 滤波器并启动，开启 RX0 中断通知。 */
 void can2_filter_init(void);
+typedef struct
+{
+  volatile uint32_t irq_count;
+  volatile uint32_t fifo0_callback_count;
+  volatile uint32_t rx_msg_count;
+  volatile uint32_t start_count;
+  volatile uint32_t notify_count;
+  volatile uint32_t recover_count;
+  volatile uint32_t last_error;
+  volatile uint32_t last_state;
+  volatile uint32_t last_esr;
+  volatile uint32_t last_msr;
+  volatile uint32_t last_tsr;
+  volatile uint32_t last_std_id;
+  volatile uint32_t last_dlc;
+  volatile uint32_t last_rx_tick;
+  volatile uint32_t last_recover_tick;
+} bsp_can_diag_t;
+extern volatile bsp_can_diag_t can1Diag;
+extern volatile bsp_can_diag_t can2Diag;
+void BSP_CAN_OnIrq(CAN_HandleTypeDef *hcan);
+void BSP_CAN_OnRxCallback(CAN_HandleTypeDef *hcan);
+void BSP_CAN_OnRxFrame(CAN_HandleTypeDef *hcan, const CAN_RxHeaderTypeDef *header);
+void BSP_CAN_Service(CAN_HandleTypeDef *hcan);
+#endif /* BSP_CAN_H */
 
-#endif

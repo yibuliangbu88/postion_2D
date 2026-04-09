@@ -1,9 +1,54 @@
 #include "bsp_can.h"
 #include "can.h"
 
+volatile bsp_can_diag_t can1Diag = {0};
+volatile bsp_can_diag_t can2Diag = {0};
+
+static volatile bsp_can_diag_t *BSP_CAN_GetDiag(CAN_HandleTypeDef *hcan)
+{
+  if (hcan == NULL)
+  {
+    return NULL;
+  }
+
+  if (hcan->Instance == CAN2)
+  {
+    return &can2Diag;
+  }
+
+  return &can1Diag;
+}
+
+static uint32_t BSP_CAN_GetFilterBank(CAN_HandleTypeDef *hcan)
+{
+  if ((hcan != NULL) && (hcan->Instance == CAN2))
+  {
+    return 14U;
+  }
+
+  return 0U;
+}
+
+static void BSP_CAN_Snapshot(CAN_HandleTypeDef *hcan)
+{
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
+
+  if ((diag == NULL) || (hcan == NULL))
+  {
+    return;
+  }
+
+  diag->last_state = (uint32_t)HAL_CAN_GetState(hcan);
+  diag->last_error = HAL_CAN_GetError(hcan);
+  diag->last_esr = hcan->Instance->ESR;
+  diag->last_msr = hcan->Instance->MSR;
+  diag->last_tsr = hcan->Instance->TSR;
+}
+
 static void can_filter_init_common(CAN_HandleTypeDef *hcan, uint32_t filter_bank)
 {
   CAN_FilterTypeDef can_filter = {0};
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
 
   can_filter.FilterBank = filter_bank;
   can_filter.FilterMode = CAN_FILTERMODE_IDMASK;
@@ -18,7 +63,22 @@ static void can_filter_init_common(CAN_HandleTypeDef *hcan, uint32_t filter_bank
 
   (void)HAL_CAN_ConfigFilter(hcan, &can_filter);
   (void)HAL_CAN_Start(hcan);
-  (void)HAL_CAN_ActivateNotification(hcan, CAN_IT_RX_FIFO0_MSG_PENDING);
+  if (diag != NULL)
+  {
+    diag->start_count++;
+  }
+  (void)HAL_CAN_ActivateNotification(hcan,
+                                     CAN_IT_RX_FIFO0_MSG_PENDING |
+                                     CAN_IT_ERROR_WARNING |
+                                     CAN_IT_ERROR_PASSIVE |
+                                     CAN_IT_BUSOFF |
+                                     CAN_IT_LAST_ERROR_CODE |
+                                     CAN_IT_ERROR);
+  if (diag != NULL)
+  {
+    diag->notify_count++;
+  }
+  BSP_CAN_Snapshot(hcan);
 }
 
 void can_filter_init(void)
@@ -33,3 +93,82 @@ void can2_filter_init(void)
   can_filter_init_common(&hcan2, 14U);
 }
 
+void BSP_CAN_OnIrq(CAN_HandleTypeDef *hcan)
+{
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
+
+  if (diag == NULL)
+  {
+    return;
+  }
+
+  diag->irq_count++;
+  BSP_CAN_Snapshot(hcan);
+}
+
+void BSP_CAN_OnRxCallback(CAN_HandleTypeDef *hcan)
+{
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
+
+  if (diag == NULL)
+  {
+    return;
+  }
+
+  diag->fifo0_callback_count++;
+  BSP_CAN_Snapshot(hcan);
+}
+
+void BSP_CAN_OnRxFrame(CAN_HandleTypeDef *hcan, const CAN_RxHeaderTypeDef *header)
+{
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
+
+  if ((diag == NULL) || (header == NULL))
+  {
+    return;
+  }
+
+  diag->rx_msg_count++;
+  diag->last_std_id = header->StdId;
+  diag->last_dlc = header->DLC;
+  diag->last_rx_tick = HAL_GetTick();
+  BSP_CAN_Snapshot(hcan);
+}
+
+void BSP_CAN_Service(CAN_HandleTypeDef *hcan)
+{
+  uint32_t error_code;
+  uint32_t state_code;
+  uint32_t esr_value;
+  volatile bsp_can_diag_t *diag = BSP_CAN_GetDiag(hcan);
+
+  if ((hcan == NULL) || (diag == NULL))
+  {
+    return;
+  }
+
+  BSP_CAN_Snapshot(hcan);
+  error_code = diag->last_error;
+  state_code = diag->last_state;
+  esr_value = diag->last_esr;
+
+  if ((state_code == (uint32_t)HAL_CAN_STATE_LISTENING) &&
+      ((error_code & HAL_CAN_ERROR_BOF) == 0U) &&
+      ((esr_value & CAN_ESR_BOFF) == 0U))
+  {
+    return;
+  }
+
+  (void)HAL_CAN_Stop(hcan);
+  hcan->ErrorCode = HAL_CAN_ERROR_NONE;
+  can_filter_init_common(hcan, BSP_CAN_GetFilterBank(hcan));
+
+  diag->recover_count++;
+  diag->last_recover_tick = HAL_GetTick();
+  BSP_CAN_Snapshot(hcan);
+}
+
+void HAL_CAN_ErrorCallback(CAN_HandleTypeDef *hcan)
+{
+  BSP_CAN_Service(hcan);
+}

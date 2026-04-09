@@ -1,4 +1,4 @@
-HowTo DSP_Lib_TestSuite     16.12.2016
+﻿HowTo DSP_Lib_TestSuite     16.12.2016
 =======================================
 
 This file describes the folder structure, content, prerequisites and instructions to validate the

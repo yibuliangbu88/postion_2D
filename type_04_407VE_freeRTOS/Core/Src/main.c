@@ -1,4 +1,4 @@
-ï»¿/* USER CODE BEGIN Header */
+/* USER CODE BEGIN Header */
 /**
   ******************************************************************************
   * @file           : main.c
@@ -131,13 +131,19 @@ volatile uint32_t g_clk_diag_hse_ready = 0U;
 volatile uint32_t g_clk_diag_pll_ready = 0U;
 volatile uint32_t g_clk_diag_sysclk_src = 0U;
 volatile uint32_t g_clk_diag_fallback_used = 0U;
+volatile uint32_t g_clk_diag_hse_mode = 0U;
+volatile uint32_t g_usb_clock_ready = 0U;
+volatile uint32_t g_usb_init_call_cnt = 0U;
+volatile uint32_t g_usb_init_done = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
+#if ((APP_EARLY_SENSOR_INIT_ENABLE != 0U) && (APP_AS5048_ISR_DIAG_ENABLE != 0U))
 static void App_StartAs5048DiagTimer(void);
+#endif
 
 /* USER CODE END PFP */
 
@@ -185,20 +191,46 @@ int main(void)
   MX_SPI2_Init();
   MX_CAN2_Init();
   MX_I2C2_Init();
+
   /* USER CODE BEGIN 2 */
   /* UART1 RX DMA + IDLE is started in message task after scheduler starts. */
+  /*
+   * USB Éè±¸³õÊ¼»¯·ÅÔÚ RTOS Æô¶¯Ç°Ö´ÐÐ¡£
+   * Èç¹ûÊ±ÖÓÌõ¼þÂú×ã£¬ÔòÔÚÕâÀïÖ±½ÓÀ­Æð USB Éè±¸Õ»£»
+   * ·ñÔò±£³Ö¹Ø±Õ£¬±ÜÃâÒì³£Ê±ÖÓÏÂ³öÏÖ USB Ã¶¾ÙÊ§°Ü¡£
+   */
+  if ((g_usb_clock_ready != 0U) && (APP_CLOCK_FORCE_HSI == 0U))
+  {
+    HAL_Delay(20);
+    g_usb_init_call_cnt++;
+    MX_USB_DEVICE_Init();
+    g_usb_init_done = 1U;
+  }
+  else
+  {
+    g_usb_init_done = 0U;
+  }
+  printf("BOOT CLK=%s USB=%s HSE_MODE=%lu FBACK=%lu SYSCLK=0x%08lX\r\n",
+         (APP_CLOCK_FORCE_HSI != 0U) ? "HSI" : "AUTO",
+         (g_usb_init_done != 0U) ? "ON" : "OFF",
+         (unsigned long)g_clk_diag_hse_mode,
+         (unsigned long)g_clk_diag_fallback_used,
+         (unsigned long)g_clk_diag_sysclk_src);
 	#if (APP_EARLY_SENSOR_INIT_ENABLE != 0U)
+#if (APP_AS5048_SPI1_ENABLE != 0U)
     AS5048_init(1,&hspi1,GPIOA,GPIO_PIN_4);
+#endif
+#if (APP_AS5048_SPI2_ENABLE != 0U)
     AS5048_init(2,&hspi2,GPIOB,GPIO_PIN_12);
+#endif
+#if (APP_AS5048_BOOT_SELF_TEST_ENABLE != 0U)
     AS5048_Debug_RunBootSelfTest();
-    
-    imu_init(0x01, 0x00, &hcan1);
-    imu_change_to_request();
-    
-    VL6180X_Init();
-    VL6180X_ConfigureDefault();
-    
+#endif
+#if (APP_VIRTUAL_SENSOR_ENABLE == 0U)
+    imu_init(0x01, 0x11, &hcan1);
+
     can_filter_init();
+#endif
 #endif
 
 #if ((APP_EARLY_SENSOR_INIT_ENABLE != 0U) && (APP_AS5048_ISR_DIAG_ENABLE != 0U))
@@ -267,15 +299,18 @@ void SystemClock_Config(void)
   g_clk_diag_pll_ready = 0U;
   g_clk_diag_sysclk_src = 0U;
   g_clk_diag_fallback_used = 0U;
+  g_clk_diag_hse_mode = 0U;
+  g_usb_clock_ready = 0U;
 
-  /** Configure the main internal regulator output voltage */
   __HAL_RCC_PWR_CLK_ENABLE();
   __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
-  /** Primary path: HSE + PLL (25MHz crystal expected). */
+  /* Â·¾¶ 1£ºÓÅÏÈ³¢ÊÔ 25MHz Íâ²¿¾§Õñ HSE + PLL£¬È·±£ USB 48MHz Ê±ÖÓ¿ÉÓÃ¡£ */
   g_clk_diag_stage = 2U;
+  /* Â·¾¶ 1£ºÓÅÏÈ³¢ÊÔ 25MHz Íâ²¿¾§Õñ HSE + PLL£¬È·±£ USB 48MHz Ê±ÖÓ¿ÉÓÃ¡£ */
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.HSIState = RCC_HSI_OFF;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 25;
@@ -290,17 +325,16 @@ void SystemClock_Config(void)
 
   if (osc_status != HAL_OK)
   {
-    /** Fallback path: HSI + PLL, keeps board debuggable. */
+    /* Â·¾¶ 2£ºÈôÍâ²¿Ê±ÖÓ¹¤×÷ÔÚÅÔÂ·Ä£Ê½£¬Ôò³¢ÊÔ HSE_BYPASS + PLL¡£ */
     g_clk_diag_stage = 3U;
-    g_clk_diag_fallback_used = 1U;
+    /* Â·¾¶ 2£ºÈôÍâ²¿Ê±ÖÓ¹¤×÷ÔÚÅÔÂ·Ä£Ê½£¬Ôò³¢ÊÔ HSE_BYPASS + PLL¡£ */
 
-    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-    RCC_OscInitStruct.HSEState = RCC_HSE_OFF;
-    RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-    RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+    RCC_OscInitStruct.HSEState = RCC_HSE_BYPASS;
+    RCC_OscInitStruct.HSIState = RCC_HSI_OFF;
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-    RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
-    RCC_OscInitStruct.PLL.PLLM = 16;
+    RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+    RCC_OscInitStruct.PLL.PLLM = 25;
     RCC_OscInitStruct.PLL.PLLN = 336;
     RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
     RCC_OscInitStruct.PLL.PLLQ = 7;
@@ -310,14 +344,49 @@ void SystemClock_Config(void)
     g_clk_diag_hse_ready = ((RCC->CR & RCC_CR_HSERDY) != 0U) ? 1U : 0U;
     g_clk_diag_pll_ready = ((RCC->CR & RCC_CR_PLLRDY) != 0U) ? 1U : 0U;
 
-    if (osc_status != HAL_OK)
+    if (osc_status == HAL_OK)
     {
-      g_clk_diag_stage = 0xE1U;
-      Error_Handler();
+      g_clk_diag_hse_mode = 2U;
+      g_usb_clock_ready = 1U;
+    }
+    else
+    {
+      /* HSI+PLL fallback keeps USB available when PLLQ still provides 48MHz. */
+      g_clk_diag_stage = 0x31U;
+      g_clk_diag_fallback_used = 1U;
+      HAL_RCC_DeInit();
+
+      RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+      RCC_OscInitStruct.HSEState = RCC_HSE_OFF;
+      RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+      RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+      RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+      RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+      RCC_OscInitStruct.PLL.PLLM = 16;
+      RCC_OscInitStruct.PLL.PLLN = 336;
+      RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
+      RCC_OscInitStruct.PLL.PLLQ = 7;
+
+      osc_status = HAL_RCC_OscConfig(&RCC_OscInitStruct);
+      g_clk_diag_osc_status = (uint32_t)osc_status;
+      g_clk_diag_hse_ready = ((RCC->CR & RCC_CR_HSERDY) != 0U) ? 1U : 0U;
+      g_clk_diag_pll_ready = ((RCC->CR & RCC_CR_PLLRDY) != 0U) ? 1U : 0U;
+
+      if (osc_status != HAL_OK)
+      {
+        g_clk_diag_stage = 0xE1U;
+        Error_Handler();
+      }
+
+      g_usb_clock_ready = 1U;
     }
   }
+  else
+  {
+    g_clk_diag_hse_mode = 1U;
+    g_usb_clock_ready = 1U;
+  }
 
-  /** Configure AHB/APB clocks and switch SYSCLK to PLL. */
   g_clk_diag_stage = 4U;
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
@@ -336,13 +405,18 @@ void SystemClock_Config(void)
     Error_Handler();
   }
 
+  if ((g_clk_diag_hse_mode == 0U) && (g_clk_diag_fallback_used == 0U))
+  {
+    g_usb_clock_ready = 0U;
+  }
+
+  SystemCoreClockUpdate();
   g_clk_diag_stage = 5U;
 }
-
 /* USER CODE BEGIN 4 */
+#if ((APP_EARLY_SENSOR_INIT_ENABLE != 0U) && (APP_AS5048_ISR_DIAG_ENABLE != 0U))
 static void App_StartAs5048DiagTimer(void)
 {
-#if (APP_AS5048_ISR_DIAG_ENABLE != 0U)
   uint32_t tim_clk_hz;
   uint32_t pclk2_hz;
   uint32_t counter_clk_hz = 1000000U;
@@ -381,11 +455,11 @@ static void App_StartAs5048DiagTimer(void)
   {
     g_as5048_isr_timer_start_fail_cnt++;
   }
-#endif
 }
-//void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) //å·²å¼ƒï¿½?
+#endif
+// void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) // ÔçÆÚÖð×Ö½Ú´®¿Ú½ÓÊÕ·½°¸
 //{
-//			while  (huart->Instance == USART1)
+// void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) // ¾É°æ DMA ½ÓÊÕ»Øµ÷±£Áô×÷¶ÔÕÕ
 //		{
 //				USART1_RX_BUF[USART1_RX_STA] = aRxBuffer1[0];
 //				if (USART1_RX_STA == 0 && USART1_RX_BUF[USART1_RX_STA] != 0x0F) 	
@@ -396,9 +470,9 @@ static void App_StartAs5048DiagTimer(void)
 //				USART1_RX_STA++;
 //			HAL_UART_Receive_DMA(&huart1,aRxBuffer1,1);
 //			if (USART1_RX_STA > 100) USART1_RX_STA = 0;  //
-//			if (USART1_RX_BUF[0] == 0x0F && USART1_RX_BUF[7] == 0xAA && USART1_RX_STA == 8)	//ï¿½?æµ‹åŒ…å¤´åŒ…å°¾ä»¥åŠæ•°æ®åŒ…é•¿åº¦
+//      if (USART1_RX_BUF[0] == 0x0F && USART1_RX_BUF[7] == 0xAA && USART1_RX_STA == 8) // ¾É°æ¹Ì¶¨ 8 ×Ö½ÚÃüÁîÖ¡ÅÐ¶¨
 //			{
-//				DATARELOAD(USART1_RX_BUF);
+//          if (USART1_RX_BUF[0] == 0x0F && USART1_RX_BUF[7] == 0xAA && USART1_RX_STA == 8) // ÃüÖÐÍêÕûÃüÁîÖ¡
 //				receivefactor[1]=1;
 //				USART1_RX_STA = 0;
 //			}
@@ -411,9 +485,9 @@ static void App_StartAs5048DiagTimer(void)
 //		}
 //}
 
-//æŽ¥æ”¶å‡½æ•°v2 0602æ›´æ–°åŽä¸å†ä½¿ï¿½?
+// ¾É°æ v2 Ð­Òé´®¿Ú½ÓÊÕÊµÏÖ
 //void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart){
-//	if(huart->Instance == USART1){
+// ¾É°æ v2/0602 ¼æÈÝ½ÓÊÕÂß¼­
 //		if(0x0F==rcv_buf[0]&&0xAA==rcv_buf[7]){
 //			DATARELOAD(rcv_buf);
 //			if(rcv_err>0) rcv_err --;
@@ -424,10 +498,11 @@ static void App_StartAs5048DiagTimer(void)
 //	}
 //}
 
-//0602æ›´æ–° DMA+ç©ºé—²ä¸­æ–­
+// 0602 °æ±¾ÇÐ»»µ½ DMA + ¿ÕÏÐÖÐ¶Ï½ÓÊÕ
 void Rcv_IdleCallback(void){
-	HAL_StatusTypeDef restart_st;
+// 0602 °æ±¾ DMA + IDLE ÊÕ°üÈë¿Ú
 	uint8_t i;
+	HAL_StatusTypeDef restart_st;
 	uint16_t rx_len;
 
 	/* Count UART idle IRQ events for debug watch. */
@@ -556,31 +631,32 @@ void Uart1_RxStart(void)
 }
 
 void ClearUARTErrors(USART_TypeDef *USARTx) {
-    // æ¸…é™¤å¥‡å¶æ ¡éªŒé”™è¯¯
+    // Çå³ýÆæÅ¼Ð£Ñé´íÎó±êÖ¾
     if (USARTx->SR & USART_SR_PE) {
-        (void)USARTx->DR;
+    // Ö»ÐèÍ¨¹ý¶Á SR/DR µÄÁ÷³ÌÇå±êÖ¾
     }
-    // æ¸…é™¤å¸§é”™ï¿½?
+    // Çå³ýÖ¡´íÎó±êÖ¾
     if (USARTx->SR & USART_SR_FE) {
-        (void)USARTx->DR;
+    // µÈ´ýºóÐø¶Á¼Ä´æÆ÷Íê³ÉÇå³ý
     }
-    // æ¸…é™¤ noise error
+    // Çå³ýÔëÉù´íÎó±êÖ¾
     if (USARTx->SR & USART_SR_NE) {
-        (void)USARTx->DR;
+    // Î¬³Ö½ÓÊÕÆ÷¹¤×÷×´Ì¬
     }
-    // æ¸…é™¤ overrun error
+    // Çå³ýÒç³ö´íÎó±êÖ¾
     if (USARTx->SR & USART_SR_ORE) {
-        (void)USARTx->DR;
+    // ±ÜÃâ DMA ½ÓÊÕ±»Òì³£´ò¶Ï
     }
-    // é‡æ–°ä½¿èƒ½ä¸²å£
+    // ÖØÐÂ´ò¿ª USART ÍâÉè
     USARTx->CR1 |= USART_CR1_UE;
-    // é‡æ–°ä½¿èƒ½é”™è¯¯ä¸­æ–­
+    // ´ò¿ª USART ´íÎóÖÐ¶Ï
     USARTx->CR3 |= USART_CR3_EIE;
-    // é‡æ–°ä½¿èƒ½æŽ¥æ”¶è¶…è¿‡FIFOé˜ˆï¿½?ï¿½ä¸­ï¿½?
+    // ÖØÐÂÊ¹ÄÜ½ÓÊÕÏà¹ØÖÐ¶Ï
     USARTx->CR3 |= USART_CR3_RXFTIE;
-		// é‡æ–°æ‰“å¼€ä¸²å£æŽ¥æ”¶
+    // ÖØÐÂÀ­Æð DMA ½ÓÊÕ»º³åÇø
 		HAL_UART_Receive_DMA(&huart1,rcv_buf,sizeof(rcv_buf));
 }
+        // ÖÁ´Ë DMA ½ÓÊÕÁ´Â·»Ö¸´Íê³É
 
 /* USER CODE END 4 */
 
@@ -605,10 +681,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
   if (htim->Instance == TIM11)
   {
     /* Diagnostic path: high-rate direct sensor read in ISR. */
+#if (APP_AS5048_SPI1_ENABLE != 0U)
     AS5048_getREGValue(1);
     g_as5048_isr_spi1_read_cnt++;
+#endif
+#if (APP_AS5048_SPI2_ENABLE != 0U)
     AS5048_getREGValue(2);
     g_as5048_isr_spi2_read_cnt++;
+#endif
     g_as5048_isr_10k_cnt++;
     return;
   }
@@ -648,3 +728,5 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
+
+
