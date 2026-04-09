@@ -2,88 +2,446 @@
 #define APP_BUILD_CONFIG_H
 
 /*
- * Build mode switch (single switch):
- * - APP_BUILD_DEBUG: enable debug logs/printf output.
- * - APP_BUILD_RELEASE: disable debug logs/printf output.
+ * π§≥Ã◊‹ø™πÿ≈‰÷√Œƒº˛??
  *
- * ÊûÑÂª∫Ê®°ÂºèÂçïÂºÄÂÖ≥Ôºö
- * - APP_BUILD_DEBUGÔºöÂºÄÂêØË∞ÉËØïÊó•Âøó/printfËæìÂá∫„ÄÇ
- * - APP_BUILD_RELEASEÔºöÂÖ≥Èó≠Ë∞ÉËØïÊó•Âøó/printfËæìÂá∫„ÄÇ
+ *  π”√∑Ω∑®??
+ * 1. ’‚¿Ô∑≈µƒ «°∞±‡“Î∆⁄æˆ∂®°±µƒπ¶ƒ‹ø™πÿ£ª
+ * 2. –ﬁ∏ƒ∫Û–Ë“™÷ÿ–¬±‡“Îœ¬‘ÿ≤≈ª·…˙–ß£ª
+ * 3. ’‚–©ø™πÿ÷˜“™”√”⁄øÏÀŸ«–ªªµ˜ ‘¬∑æ∂°¢∆¡±Œ»± ßÕ‚…Ë°¢∆Ù”√–Èƒ‚¥´∏–∆˜??
  */
-#define APP_BUILD_DEBUG     (1U)
-#define APP_BUILD_RELEASE   (0U)
+
+#define APP_BUILD_DEBUG                     (1U)
+#define APP_BUILD_RELEASE                   (0U)
 
 #ifndef APP_BUILD_MODE
-#define APP_BUILD_MODE      APP_BUILD_DEBUG
+#define APP_BUILD_MODE                      APP_BUILD_DEBUG
 #endif
 
 #if (APP_BUILD_MODE == APP_BUILD_DEBUG)
-#define APP_LOG_ENABLE      (1U)
+#define APP_LOG_ENABLE                      (1U)
 #else
-#define APP_LOG_ENABLE      (0U)
+#define APP_LOG_ENABLE                      (0U)
 #endif
 
-
-/* Early sensor init switch in main.c (before RTOS start).
- * 1: enable legacy pre-RTOS sensor init.
- * 0: disable to avoid blocking boot when sensors are absent.
- */
 #ifndef APP_EARLY_SENSOR_INIT_ENABLE
-#define APP_EARLY_SENSOR_INIT_ENABLE    (1U)
+#define APP_EARLY_SENSOR_INIT_ENABLE        (1U)
 #endif
 
-
-/* LiDAR task switch in RTOS.
- * 1: enable lidar task.
- * 0: disable lidar task (recommended when TOF sensor is absent).
- */
 #ifndef APP_LIDAR_TASK_ENABLE
-#define APP_LIDAR_TASK_ENABLE         (0U)
+#define APP_LIDAR_TASK_ENABLE               (1U)
 #endif
 
-/* I2C2 peripheral init switch in main.c.
- * 1: enable MX_I2C2_Init().
- * 0: disable I2C2 init temporarily to avoid impacting communication.
- */
 #ifndef APP_I2C2_INIT_ENABLE
-#define APP_I2C2_INIT_ENABLE          (0U)
+#define APP_I2C2_INIT_ENABLE                (1U)
 #endif
 
-/* High-rate AS5048 diagnostic sampling in timer ISR.
- * 1: enable TIM11 interrupt sampling path.
- * 0: disable ISR sampling and keep task-only sampling.
- */
+#ifndef APP_I2C2_CLOCK_SPEED
+#define APP_I2C2_CLOCK_SPEED              (50000U)
+#endif
+
+#ifndef APP_TOF_I2C_ADDR_7BIT
+#define APP_TOF_I2C_ADDR_7BIT             (0x29U)
+#endif
+
+#ifndef APP_TOF_I2C_ADDR_7BIT_ALT1
+#define APP_TOF_I2C_ADDR_7BIT_ALT1        (0x30U)
+#endif
+
+#ifndef APP_TOF_I2C_ADDR_7BIT_ALT2
+#define APP_TOF_I2C_ADDR_7BIT_ALT2        (0x31U)
+#endif
+
+#ifndef APP_CLOCK_FORCE_HSI
+#define APP_CLOCK_FORCE_HSI                 (1U)
+#endif
+
 #ifndef APP_AS5048_ISR_DIAG_ENABLE
-#define APP_AS5048_ISR_DIAG_ENABLE     (0U)
+#define APP_AS5048_ISR_DIAG_ENABLE          (0U)
 #endif
 
-/* Target sampling frequency for AS5048 ISR diagnostic path. */
 #ifndef APP_AS5048_ISR_DIAG_FREQ_HZ
-#define APP_AS5048_ISR_DIAG_FREQ_HZ    (100U)
+#define APP_AS5048_ISR_DIAG_FREQ_HZ         (100U)
 #endif
 
-/* AS5047P SPI channel enable switches.
- * 1: channel enabled
- * 0: channel disabled
- */
 #ifndef APP_AS5047_SPI1_ENABLE
-#define APP_AS5047_SPI1_ENABLE         (1U)
-#endif
-#ifndef APP_AS5047_SPI2_ENABLE
-#define APP_AS5047_SPI2_ENABLE         (1U)
+#define APP_AS5047_SPI1_ENABLE              (1U)
 #endif
 
-/* AS5047P boot command:
- * send one raw 16-bit word right after AS5048_init().
- * User requirement: send 0x0001 at power-on.
+#ifndef APP_AS5047_SPI2_ENABLE
+#define APP_AS5047_SPI2_ENABLE              (1U)
+#endif
+
+/*
+ * ºÊ»›±√˚??
+ * µ±«∞π§≥Ã“—æ≠Ω”ªÿ µº  AS5048A ±‡¬Î∆˜£¨…œ≤„Ω®“È”≈œ» π”√ APP_AS5048_xxx ∫Í??
+ * Œ™¡À≤ª∆∆ªµæ…¥˙¬Î¿Ô±£¡Ùµƒ APP_AS5047_xxx √˚≥∆£¨’‚¿Ô◊ˆ“ª≤„”≥…‰??
  */
+#ifndef APP_AS5048_SPI1_ENABLE
+#define APP_AS5048_SPI1_ENABLE              APP_AS5047_SPI1_ENABLE
+#endif
+
+#ifndef APP_AS5048_SPI2_ENABLE
+#define APP_AS5048_SPI2_ENABLE              APP_AS5047_SPI2_ENABLE
+#endif
+
 #ifndef APP_AS5047_SEND_BOOT_WORD_ENABLE
-#define APP_AS5047_SEND_BOOT_WORD_ENABLE  (0U)
+#define APP_AS5047_SEND_BOOT_WORD_ENABLE    (0U)
 #endif
+
 #ifndef APP_AS5047_BOOT_WORD
-#define APP_AS5047_BOOT_WORD              (0x0001U)
+#define APP_AS5047_BOOT_WORD                (0x0001U)
 #endif
+
+#ifndef APP_AS5047_BOOT_SELF_TEST_ENABLE
+#define APP_AS5047_BOOT_SELF_TEST_ENABLE    (0U)
+#endif
+
+#ifndef APP_AS5048_BOOT_SELF_TEST_ENABLE
+#define APP_AS5048_BOOT_SELF_TEST_ENABLE    APP_AS5047_BOOT_SELF_TEST_ENABLE
+#endif
+
+#ifndef APP_AS5048_MAX_VALID_STEP_CNT
+#define APP_AS5048_MAX_VALID_STEP_CNT       (4096)
+#endif
+
+/* Encoder frame: SPI1 -> X, facing the chip clockwise is positive. */
+#ifndef APP_ENCODE_SENSOR1_SIGN
+#define APP_ENCODE_SENSOR1_SIGN             (+1.0f)
+#endif
+
+/* Encoder frame: SPI2 -> Y, facing the chip counterclockwise is positive. */
+#ifndef APP_ENCODE_SENSOR2_SIGN
+#define APP_ENCODE_SENSOR2_SIGN             (-1.0f)
+#endif
+
+#ifndef APP_ENCODE_RAW_DEADBAND_CNT
+/*
+ * ?????
+ * ?? 32 ?? 35mm ????? 2ms ?? 0.43mm ????
+ * ??????? 0?
+ */
+#define APP_ENCODE_RAW_DEADBAND_CNT         (0)
+#endif
+
+#ifndef APP_ENCODE_MAX_STEP_CNT
+/* Encoder-side per-cycle max valid delta count for spike rejection at 500Hz. */
+#define APP_ENCODE_MAX_STEP_CNT            (4096)
+#endif
+
+#ifndef APP_ENCODE_ORTHOGONAL_MODEL_ENABLE
+#define APP_ENCODE_ORTHOGONAL_MODEL_ENABLE  (1U)
+#endif
+
+#ifndef APP_ENCODE_WHEEL_DIAMETER_MM
+#define APP_ENCODE_WHEEL_DIAMETER_MM        (70.0f)
+#endif
+
+#ifndef APP_ENCODE_WHEEL_RADIUS_ID1_MM
+#define APP_ENCODE_WHEEL_RADIUS_ID1_MM      (APP_ENCODE_WHEEL_DIAMETER_MM * 0.5f)
+#endif
+
+#ifndef APP_ENCODE_WHEEL_RADIUS_ID2_MM
+#define APP_ENCODE_WHEEL_RADIUS_ID2_MM      (APP_ENCODE_WHEEL_DIAMETER_MM * 0.5f)
+#endif
+
+#ifndef APP_ENCODE_WHEEL_ANGLE_DEG
+#define APP_ENCODE_WHEEL_ANGLE_DEG          (90.0f)
+#endif
+/* Body frame keeps the same X/Y orientation after sensor sign mapping. */
+#ifndef APP_ENCODE_BODY_X_SIGN
+#define APP_ENCODE_BODY_X_SIGN              (+1.0f)
+#endif
+
+#ifndef APP_ENCODE_BODY_Y_SIGN
+#define APP_ENCODE_BODY_Y_SIGN              (+1.0f)
+#endif
+
+#ifndef APP_ENCODE_STATIC_LOCK_CNT
+/*
+ * ?????
+ * ???????
+ * ??????????
+ */
+#define APP_ENCODE_STATIC_LOCK_CNT          (3)
+#endif
+
+#ifndef APP_ENCODE_STATIC_LOCK_CONFIRM
+/* ???????500Hz ? 8 ??? 16ms? */
+#define APP_ENCODE_STATIC_LOCK_CONFIRM      (4U)
+#endif
+
+#ifndef APP_ENCODE_STATIC_UNLOCK_CNT
+/*
+ * ?????
+ * ?? 160 ?????
+ */
+#define APP_ENCODE_STATIC_UNLOCK_CNT        (1)
+#endif
+
+#ifndef APP_ENCODE_STATIC_UNLOCK_CONFIRM
+/* ??????? */
+#define APP_ENCODE_STATIC_UNLOCK_CONFIRM    (1U)
+#endif
+
+#ifndef APP_ENCODER_TEXT_DEBUG_ENABLE
+#define APP_ENCODER_TEXT_DEBUG_ENABLE       (0U)
+#endif
+
+#ifndef APP_IMU_TEXT_DEBUG_ENABLE
+#define APP_IMU_TEXT_DEBUG_ENABLE           (0U)
+#endif
+
+#ifndef APP_IMU_BODY_X_SIGN
+#define APP_IMU_BODY_X_SIGN                 (-1.0f)
+#endif
+
+#ifndef APP_IMU_BODY_Y_SIGN
+#define APP_IMU_BODY_Y_SIGN                 (-1.0f)
+#endif
+
+#ifndef APP_IMU_BODY_Z_SIGN
+#define APP_IMU_BODY_Z_SIGN                 (+1.0f)
+#endif
+#ifndef APP_CAN_TEXT_DEBUG_ENABLE
+#define APP_CAN_TEXT_DEBUG_ENABLE           (0U)
+#endif
+
+#ifndef APP_AS5047_SPI_PRESCALER
+#define APP_AS5047_SPI_PRESCALER            SPI_BAUDRATEPRESCALER_256
+#endif
+
+#ifndef APP_AS5047_CS_GUARD_NOP_COUNT
+#define APP_AS5047_CS_GUARD_NOP_COUNT       (256U)
+#endif
+
+#ifndef APP_AS5047_INTERFRAME_NOP_COUNT
+#define APP_AS5047_INTERFRAME_NOP_COUNT     (512U)
+#endif
+
+#ifndef APP_AS5047_DISABLE_AUTO_ERRFL_CLEAR
+#define APP_AS5047_DISABLE_AUTO_ERRFL_CLEAR (1U)
+#endif
+
+#ifndef APP_AS5047_PRIMARY_PHASE
+#define APP_AS5047_PRIMARY_PHASE            SPI_PHASE_1EDGE
+#endif
+
+#ifndef APP_AS5047_PRIMARY_NOP_IS_READ
+#define APP_AS5047_PRIMARY_NOP_IS_READ      (0U)
+#endif
+
+#ifndef APP_AS5047_COMPARE_ENABLE
+#define APP_AS5047_COMPARE_ENABLE           (1U)
+#endif
+
+#ifndef APP_AS5047_COMPARE_PHASE
+#define APP_AS5047_COMPARE_PHASE            SPI_PHASE_2EDGE
+#endif
+
+#ifndef APP_AS5047_COMPARE_NOP_IS_READ
+#define APP_AS5047_COMPARE_NOP_IS_READ      (1U)
+#endif
+
+#ifndef APP_AS5047_USE_SOFT_SPI_DIAG
+#define APP_AS5047_USE_SOFT_SPI_DIAG        (1U)
+#endif
+
+#ifndef APP_AS5047_SOFT_SPI_HALF_CYCLE_NOP
+#define APP_AS5047_SOFT_SPI_HALF_CYCLE_NOP  (64U)
+#endif
+
+#ifndef APP_VIRTUAL_SENSOR_ENABLE
+#define APP_VIRTUAL_SENSOR_ENABLE           (0U)
+#endif
+
+/*
+ *  π”√’Ê µ AS5048A ±‡¬Î∆˜ ±£¨«Î??APP_VIRTUAL_SENSOR_ENABLE ∏ƒŒ™ 0??
+ * ∑Ò‘Ú±‡¬Î∆˜”¶”√≤„ª·ºÃ–¯ π”√–Èƒ‚Ω«∂»øÏ’’£¨’Ê µ SPI ∂¡ ˝≤ªª·Ω¯»Î»⁄∫œ¡¥¬∑??
+ */
+
+/*
+ * ?????
+ * 1. X/Y ????¶≤?????¶À??
+ * 2. MIN_VEL / MIN_DELTA ???ßÿ?????
+ * 3. ACC_BASE / ACC_SCALE / ACC_MAX ??????????
+ * 4. VEL_SCALE ??????????
+ * 5. CONFIRM / RELEASE ???????
+ */
+#ifndef APP_FUSION_MOVE_SPEED_TH_MMS
+#define APP_FUSION_MOVE_SPEED_TH_MMS          (12.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_VEL_X_MMS
+#define APP_FUSION_IMU_SLIP_MIN_VEL_X_MMS     (60.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_VEL_Y_MMS
+#define APP_FUSION_IMU_SLIP_MIN_VEL_Y_MMS     (30.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_DELTA_X_MM
+#define APP_FUSION_IMU_SLIP_MIN_DELTA_X_MM    (0.25f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_DELTA_Y_MM
+#define APP_FUSION_IMU_SLIP_MIN_DELTA_Y_MM    (0.25f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_BASE_X_MPS2
+#define APP_FUSION_IMU_SLIP_ACC_BASE_X_MPS2   (0.015f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_BASE_Y_MPS2
+#define APP_FUSION_IMU_SLIP_ACC_BASE_Y_MPS2   (0.010f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_SCALE_X
+#define APP_FUSION_IMU_SLIP_ACC_SCALE_X       (0.00030f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_SCALE_Y
+#define APP_FUSION_IMU_SLIP_ACC_SCALE_Y       (0.00020f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_MAX_X_MPS2
+#define APP_FUSION_IMU_SLIP_ACC_MAX_X_MPS2    (0.18f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_SCALE_X
+#define APP_FUSION_IMU_SLIP_VEL_SCALE_X       (0.00040f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_ACC_MAX_Y_MPS2
+#define APP_FUSION_IMU_SLIP_ACC_MAX_Y_MPS2    (0.12f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_SCALE_Y
+#define APP_FUSION_IMU_SLIP_VEL_SCALE_Y       (0.00025f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_CONFIRM_CNT
+#define APP_FUSION_IMU_SLIP_CONFIRM_CNT       (18U)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_RELEASE_CNT
+#define APP_FUSION_IMU_SLIP_RELEASE_CNT       (2U)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_CONFIRM_X_CNT
+#define APP_FUSION_IMU_SLIP_CONFIRM_X_CNT     (16U)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_RELEASE_X_CNT
+#define APP_FUSION_IMU_SLIP_RELEASE_X_CNT     (2U)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_THRESHOLD_GAIN_X
+#define APP_FUSION_IMU_SLIP_THRESHOLD_GAIN_X  (2.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_ACC_X_MMS2
+#define APP_FUSION_IMU_SLIP_MIN_ACC_X_MMS2    (1200.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_MIN_ACC_Y_MMS2
+#define APP_FUSION_IMU_SLIP_MIN_ACC_Y_MMS2    (1200.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_DIFF_X_MMS
+#define APP_FUSION_IMU_SLIP_VEL_DIFF_X_MMS    (260.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_DIFF_Y_MMS
+#define APP_FUSION_IMU_SLIP_VEL_DIFF_Y_MMS    (180.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_VEL_COMPARE_SCALE_X
+#define APP_FUSION_IMU_VEL_COMPARE_SCALE_X (1.00f)
+#endif
+
+#ifndef APP_FUSION_IMU_VEL_COMPARE_SCALE_Y
+#define APP_FUSION_IMU_VEL_COMPARE_SCALE_Y (1.00f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_RATIO_EPS_MMS
+#define APP_FUSION_IMU_SLIP_VEL_RATIO_EPS_MMS (20.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_RATIO_X
+#define APP_FUSION_IMU_SLIP_VEL_RATIO_X     (0.60f)
+#endif
+
+#ifndef APP_FUSION_IMU_SLIP_VEL_RATIO_Y
+#define APP_FUSION_IMU_SLIP_VEL_RATIO_Y     (0.45f)
+#endif
+
+#ifndef APP_FUSION_IMU_STATIC_ENC_X_MMS
+#define APP_FUSION_IMU_STATIC_ENC_X_MMS     (8.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_STATIC_ENC_Y_MMS
+#define APP_FUSION_IMU_STATIC_ENC_Y_MMS     (8.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_STATIC_VEL_X_MMS
+#define APP_FUSION_IMU_STATIC_VEL_X_MMS     (8.0f)
+#endif
+
+#ifndef APP_FUSION_IMU_STATIC_VEL_Y_MMS
+#define APP_FUSION_IMU_STATIC_VEL_Y_MMS     (8.0f)
+#endif
+
+#ifndef APP_FUSION_SLIP_ENC_VEL_LPF_ALPHA
+#define APP_FUSION_SLIP_ENC_VEL_LPF_ALPHA   (0.20f)
+#endif
+
+#ifndef APP_FUSION_SLIP_IMU_VEL_LPF_ALPHA
+#define APP_FUSION_SLIP_IMU_VEL_LPF_ALPHA   (0.12f)
+#endif
+#ifndef APP_FUSION_HEIGHT_OFFSET_MM
+#define APP_FUSION_HEIGHT_OFFSET_MM           (40.0f)
+#endif
+#ifndef APP_VIRTUAL_VX_BASE_MMS
+#define APP_VIRTUAL_VX_BASE_MMS             (180.0f)
+#endif
+
+#ifndef APP_VIRTUAL_VY_AMPL_MMS
+#define APP_VIRTUAL_VY_AMPL_MMS             (90.0f)
+#endif
+
+#ifndef APP_VIRTUAL_VY_FREQ_HZ
+#define APP_VIRTUAL_VY_FREQ_HZ              (0.35f)
+#endif
+
+#ifndef APP_VIRTUAL_YAW_RATE_DEG_S
+#define APP_VIRTUAL_YAW_RATE_DEG_S          (18.0f)
+#endif
+
+#ifndef APP_VIRTUAL_SLIP_ENABLE
+#define APP_VIRTUAL_SLIP_ENABLE             (1U)
+#endif
+
+#ifndef APP_VIRTUAL_SLIP_START_MS
+#define APP_VIRTUAL_SLIP_START_MS           (4000U)
+#endif
+
+#ifndef APP_VIRTUAL_SLIP_END_MS
+#define APP_VIRTUAL_SLIP_END_MS             (6500U)
+#endif
+
+#ifndef APP_VIRTUAL_SLIP_ENCODER_SCALE
+#define APP_VIRTUAL_SLIP_ENCODER_SCALE      (0.55f)
+#endif
+
 #endif /* APP_BUILD_CONFIG_H */
+
+
+
+
+
+
+
+
 
 
 

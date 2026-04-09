@@ -1,5 +1,7 @@
 #include "IMU_app.h"
 
+#include "app_build_config.h"
+#include "virtual_sensor_app.h"
 #include "dm_imu.h"
 #include "bsp_can.h"
 #include "encode_app.h"
@@ -9,401 +11,1020 @@
 #include <math.h>
 #include <string.h>
 
-/* Motion/slip thresholds.
- * 运动/打滑阈值。 */
+/* IMU ?????????????????? */
 #define IMU_APP_IMU_MOVE_ACC_MPS2           (0.15f)
 #define IMU_APP_ENC_MOVE_SPEED_MMS          (20.0f)
 #define IMU_APP_ACC_DIFF_SLIP_MMS2          (1800.0f)
 
-/* Fusion factors.
- * 融合权重。 */
+/* IMU ?????????????????? */
 #define IMU_APP_ALPHA_ENCODER_NORMAL        (0.85f)
 #define IMU_APP_ALPHA_ENCODER_SLIP          (0.25f)
 
-/* Unit conversions and timing.
- * 单位换算与时间参数。 */
-#define IMU_APP_DT_SEC                      (0.002f)       /* 500Hz */
+/* IMU ?????????????????? */
+#define IMU_APP_DT_SEC                      (0.002f)
 #define IMU_APP_MPS2_TO_MMS2                (1000.0f)
 #define IMU_APP_DEG2RAD                     (0.01745329252f)
+#define IMU_APP_RAD2DEG                     (57.2957795131f)
 #define IMU_APP_RX_TIMEOUT_MS               (50U)
+#define IMU_APP_PI                          (3.14159265359f)
+#define IMU_APP_GRAVITY_MPS2                (9.80665f)
+#define IMU_APP_ACC_KALMAN_Q                (0.008f)
+#define IMU_APP_ACC_KALMAN_R                (0.080f)
+#define IMU_APP_STATIC_ENC_VEL_MMS          (12.0f)
+#define IMU_APP_STATIC_GYRO_RPS             (0.08f)
+#define IMU_APP_STATIC_ACC_XY_MPS2          (0.12f)
+#define IMU_APP_ACC_DEADBAND_MPS2           (0.03f)
+#define IMU_APP_BIAS_TRACK_ALPHA            (0.02f)
+#define IMU_APP_STATIC_CONFIRM_CNT          (20U)
+#define IMU_APP_INTEG_ACC_GATE_MPS2         (0.08f)
+#define IMU_APP_VEL_DECAY_MOVING            (0.995f)
+#define IMU_APP_VEL_DECAY_IDLE              (0.92f)
+#define IMU_APP_VEL_LIMIT_MMS               (3000.0f)
 
-/* DM_IMU vendor register IDs for temperature control.
- * DM_IMU温控寄存器ID（厂商命令寄存器）。
- * Note: if your IMU firmware uses different IDs, adjust here only.
- * 注意：若你的IMU固件寄存器不同，只需修改这里。 */
+/* IMU ?????????????????? */
 #define IMU_APP_TEMP_CTRL_REG_ENABLE        (0x30U)
 #define IMU_APP_TEMP_CTRL_REG_TARGET        (0x31U)
+/* IMU ?????????????????? */
+#define IMU_APP_BOOT_SETTLE_MS              (200U)
 
-/* Global runtime state.
- * 全局运行时状态。 */
-static volatile imu_app_state_t g_imu_state;
-static volatile uint32_t g_last_imu_rx_tick = 0U;
-static float g_vel_from_imu_x_mms = 0.0f;
-static float g_vel_from_imu_y_mms = 0.0f;
-static osMutexId_t g_imu_state_mutex = NULL;
-static volatile uint8_t g_temp_ctrl_enable = 0U;
-static volatile uint16_t g_temp_ctrl_target_cdeg = IMU_APP_TEMP_CTRL_DEFAULT_CDEG;
+/* IMU ?????????????????? */
+static volatile imu_app_state_t imuState;
+/* IMU ?????????????????? */
+static volatile uint32_t imuLastRxTick = 0U;
+/* IMU ?????????????????? */
+static float imuVelXFromAccMms = 0.0f;
+static float imuVelYFromAccMms = 0.0f;
+static float imuAccelBiasXMps2 = 0.0f;
+static float imuAccelBiasYMps2 = 0.0f;
+static uint32_t imuStaticConfirmCnt = 0U;
+/* IMU ?????????????????? */
+static osMutexId_t imuStateMutex = NULL;
+/* IMU ?????????????????? */
+static volatile uint8_t tempCtrlEnable = 0U;
+static volatile uint16_t tempCtrlTargetCdeg = IMU_APP_TEMP_CTRL_DEFAULT_CDEG;
+/* IMU ?????????????????? */
+static float imuYawFallbackDeg = 0.0f;
+static float imuLastRawYawDeg = 0.0f;
+static uint8_t imuYawFallbackInit = 0U;
+/* IMU ?????????????????? */
+static uint32_t imuLastRequestTick = 0U;
+/* IMU ?????????????????? */
+static uint32_t imuBootActionTick = 0U;
+/* IMU ?????????????????? */
+static uint32_t imuRequestCycleCount = 0U;
 
-/*
- * Classify current motion state from IMU + encoder observables.
- * 根据IMU和编码器观测量判定当前运动状态。
- */
+typedef struct
+{
+  float q;
+  float r;
+  float x;
+  float p;
+  uint8_t initialized;
+} imu_app_kalman1d_t;
+
+static imu_app_kalman1d_t imuAccelKalman[3];
+
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+/* IMU ?????????????????? */
+static volatile virtual_sensor_snapshot_t virtualSensorSnapshot;
+#endif
+
 static imu_app_motion_state_t IMU_App_ClassifyMotion(float imu_acc_x_mps2,
                                                      float imu_acc_y_mps2,
                                                      float enc_vel_x_mms,
                                                      float enc_vel_y_mms,
                                                      uint8_t slip_flag)
 {
-  /* Step 1: compute acceleration norm in body plane.
-     第1步：计算机体平面加速度模长。 */
   float imu_acc_norm = sqrtf(imu_acc_x_mps2 * imu_acc_x_mps2 + imu_acc_y_mps2 * imu_acc_y_mps2);
-
-  /* Step 2: compute encoder speed norm in body plane.
-     第2步：计算编码器速度模长。 */
   float enc_speed_norm = sqrtf(enc_vel_x_mms * enc_vel_x_mms + enc_vel_y_mms * enc_vel_y_mms);
 
-  /* Step 3: explicit slip has highest priority.
-     第3步：若明确打滑，优先判定为打滑状态。 */
   if (slip_flag != 0U)
   {
     return IMU_APP_MOTION_SLIP;
   }
 
-  /* Step 4: if accel or speed exceeds threshold, classify as moving.
-     第4步：若加速度或速度超过阈值，判定为运动状态。 */
   if ((imu_acc_norm > IMU_APP_IMU_MOVE_ACC_MPS2) || (enc_speed_norm > IMU_APP_ENC_MOVE_SPEED_MMS))
   {
     return IMU_APP_MOTION_MOVING;
   }
 
-  /* Step 5: otherwise classify as stationary.
-     第5步：否则判定为静止状态。 */
   return IMU_APP_MOTION_STATIONARY;
 }
 
+static void IMU_App_KalmanInit(imu_app_kalman1d_t *filter, float q, float r)
+{
+  if (filter == NULL)
+  {
+    return;
+  }
+
+  filter->q = q;
+  filter->r = r;
+  filter->x = 0.0f;
+  filter->p = 1.0f;
+  filter->initialized = 0U;
+}
+
+static float IMU_App_KalmanUpdate(imu_app_kalman1d_t *filter, float measurement)
+{
+  float k;
+
+  if (filter == NULL)
+  {
+    return measurement;
+  }
+
+  if (filter->initialized == 0U)
+  {
+    filter->x = measurement;
+    filter->p = 1.0f;
+    filter->initialized = 1U;
+    return filter->x;
+  }
+
+  filter->p += filter->q;
+  k = filter->p / (filter->p + filter->r);
+  filter->x += k * (measurement - filter->x);
+  filter->p *= (1.0f - k);
+  return filter->x;
+}
+
+/*
+  * IMU ??????????????????
+  * IMU ??????????????????
+ */
+static void IMU_App_TransformAccelToWorld(float roll_deg,
+                                          float pitch_deg,
+                                          float yaw_deg,
+                                          float body_ax,
+                                          float body_ay,
+                                          float body_az,
+                                          float *world_ax,
+                                          float *world_ay,
+                                          float *world_az)
+{
+  float roll_rad;
+  float pitch_rad;
+  float yaw_rad;
+  float cr;
+  float sr;
+  float cp;
+  float sp;
+  float cy;
+  float sy;
+
+  roll_rad = roll_deg * IMU_APP_DEG2RAD;
+  pitch_rad = pitch_deg * IMU_APP_DEG2RAD;
+  yaw_rad = yaw_deg * IMU_APP_DEG2RAD;
+
+  cr = cosf(roll_rad);
+  sr = sinf(roll_rad);
+  cp = cosf(pitch_rad);
+  sp = sinf(pitch_rad);
+  cy = cosf(yaw_rad);
+  sy = sinf(yaw_rad);
+
+  *world_ax = cy * cp * body_ax +
+              (cy * sp * sr - sy * cr) * body_ay +
+              (cy * sp * cr + sy * sr) * body_az;
+
+  *world_ay = sy * cp * body_ax +
+              (sy * sp * sr + cy * cr) * body_ay +
+              (sy * sp * cr - cy * sr) * body_az;
+
+  *world_az = -sp * body_ax +
+              cp * sr * body_ay +
+              cp * cr * body_az;
+}
+
+static float IMU_App_WrapAngleDeg(float angle_deg)
+{
+  while (angle_deg > 180.0f)
+  {
+    angle_deg -= 360.0f;
+  }
+
+  while (angle_deg < -180.0f)
+  {
+    angle_deg += 360.0f;
+  }
+
+  return angle_deg;
+}
+
+static uint8_t IMU_App_IsQuaternionValid(float qw, float qx, float qy, float qz)
+{
+  float norm_sq = qw * qw + qx * qx + qy * qy + qz * qz;
+  return ((norm_sq > 0.25f) && (norm_sq < 1.80f)) ? 1U : 0U;
+}
+
+static void IMU_App_EulerFromQuaternion(float qw,
+                                        float qx,
+                                        float qy,
+                                        float qz,
+                                        float *yaw_deg,
+                                        float *pitch_deg,
+                                        float *roll_deg)
+{
+  float norm;
+  float sinr_cosp;
+  float cosr_cosp;
+  float sinp;
+  float siny_cosp;
+  float cosy_cosp;
+
+  norm = sqrtf(qw * qw + qx * qx + qy * qy + qz * qz);
+  if (norm < 1e-6f)
+  {
+    return;
+  }
+
+  qw /= norm;
+  qx /= norm;
+  qy /= norm;
+  qz /= norm;
+
+  sinr_cosp = 2.0f * (qw * qx + qy * qz);
+  cosr_cosp = 1.0f - 2.0f * (qx * qx + qy * qy);
+  sinp = 2.0f * (qw * qy - qz * qx);
+  siny_cosp = 2.0f * (qw * qz + qx * qy);
+  cosy_cosp = 1.0f - 2.0f * (qy * qy + qz * qz);
+
+  *roll_deg = atan2f(sinr_cosp, cosr_cosp) * IMU_APP_RAD2DEG;
+  if (sinp >= 1.0f)
+  {
+    *pitch_deg = 90.0f;
+  }
+  else if (sinp <= -1.0f)
+  {
+    *pitch_deg = -90.0f;
+  }
+  else
+  {
+    *pitch_deg = asinf(sinp) * IMU_APP_RAD2DEG;
+  }
+  *yaw_deg = atan2f(siny_cosp, cosy_cosp) * IMU_APP_RAD2DEG;
+  *yaw_deg = IMU_App_WrapAngleDeg(*yaw_deg);
+}
+
+void IMU_App_RequestAll(void)
+{
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+  return;
+#else
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
+  imuRequestCycleCount++;
+
+  if ((imuRequestCycleCount % 3U) == 0U)
+  {
+    imu_request_accel();
+  }
+  else if ((imuRequestCycleCount % 2U) == 0U)
+  {
+    imu_request_gyro();
+  }
+  else
+  {
+    imu_request_quat();
+  }
+
+  imuLastRequestTick = osKernelGetTickCount();
+#endif
+}
+
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+static float VirtualSensor_WrapDeg(float angle_deg)
+{
+  while (angle_deg > 180.0f)
+  {
+    angle_deg -= 360.0f;
+  }
+
+  while (angle_deg < -180.0f)
+  {
+    angle_deg += 360.0f;
+  }
+
+  return angle_deg;
+}
+
+static float VirtualSensor_GetOmega(void)
+{
+  return 2.0f * IMU_APP_PI * APP_VIRTUAL_VY_FREQ_HZ;
+}
+
+static float VirtualSensor_GetBodyPosX(float time_sec)
+{
+  return APP_VIRTUAL_VX_BASE_MMS * time_sec;
+}
+
+static float VirtualSensor_GetBodyPosY(float time_sec)
+{
+  float omega = VirtualSensor_GetOmega();
+
+  if (fabsf(omega) < 1e-6f)
+  {
+    return APP_VIRTUAL_VY_AMPL_MMS * time_sec;
+  }
+
+  return (APP_VIRTUAL_VY_AMPL_MMS / omega) * (1.0f - cosf(omega * time_sec));
+}
+
+static float VirtualSensor_ApplySlipToPosition(float true_position,
+                                               float position_at_slip_start,
+                                               float position_at_slip_end,
+                                               float time_sec)
+{
+  float slip_start_sec;
+  float slip_end_sec;
+
+  slip_start_sec = ((float)APP_VIRTUAL_SLIP_START_MS) * 0.001f;
+  slip_end_sec = ((float)APP_VIRTUAL_SLIP_END_MS) * 0.001f;
+
+  if ((APP_VIRTUAL_SLIP_ENABLE == 0U) || (time_sec <= slip_start_sec))
+  {
+    return true_position;
+  }
+
+  if (time_sec <= slip_end_sec)
+  {
+    return position_at_slip_start +
+           APP_VIRTUAL_SLIP_ENCODER_SCALE * (true_position - position_at_slip_start);
+  }
+
+  return true_position +
+         (APP_VIRTUAL_SLIP_ENCODER_SCALE - 1.0f) * (position_at_slip_end - position_at_slip_start);
+}
+
+static void VirtualSensor_BodyToEncoderPath(float body_x_mm,
+                                            float body_y_mm,
+                                            float wheel_angle_deg,
+                                            float *encoder_path_id1_mm,
+                                            float *encoder_path_id2_mm)
+{
+  float half_rad;
+  float sin_half;
+  float cos_half;
+
+  half_rad = 0.5f * wheel_angle_deg * IMU_APP_DEG2RAD;
+  sin_half = sinf(half_rad);
+  cos_half = cosf(half_rad);
+
+  if (fabsf(sin_half) < 1e-6f)
+  {
+    sin_half = (sin_half >= 0.0f) ? 1e-6f : -1e-6f;
+  }
+
+  if (fabsf(cos_half) < 1e-6f)
+  {
+    cos_half = (cos_half >= 0.0f) ? 1e-6f : -1e-6f;
+  }
+
+  /*
+    * IMU ??????????????????
+   * d1 = -dx * sin(theta/2) + dy * cos(theta/2)
+   * d2 =  dx * sin(theta/2) + dy * cos(theta/2)
+    * IMU ??????????????????
+   */
+  *encoder_path_id1_mm = -body_x_mm * sin_half + body_y_mm * cos_half;
+  *encoder_path_id2_mm = body_x_mm * sin_half + body_y_mm * cos_half;
+}
+
+static int32_t VirtualSensor_RoundToCount(float value)
+{
+  if (value >= 0.0f)
+  {
+    return (int32_t)(value + 0.5f);
+  }
+
+  return (int32_t)(value - 0.5f);
+}
+
+void VirtualSensor_App_Init(void)
+{
+  (void)memset((void *)&virtualSensorSnapshot, 0, sizeof(virtualSensorSnapshot));
+}
+
+void VirtualSensor_App_GetSnapshot(virtual_sensor_snapshot_t *out_snapshot)
+{
+  virtual_sensor_snapshot_t snapshot;
+  uint32_t tick_ms;
+  float time_sec;
+  float omega;
+  float radius_id1_mm;
+  float radius_id2_mm;
+  float wheel_angle_deg;
+  float body_x_true_mm;
+  float body_y_true_mm;
+  float body_x_encoder_mm;
+  float body_y_encoder_mm;
+  float body_x_slip_start_mm;
+  float body_y_slip_start_mm;
+  float body_x_slip_end_mm;
+  float body_y_slip_end_mm;
+  float encoder_path_id1_mm;
+  float encoder_path_id2_mm;
+  float counts_per_mm_id1;
+  float counts_per_mm_id2;
+
+  if (out_snapshot == NULL)
+  {
+    return;
+  }
+
+  tick_ms = osKernelGetTickCount();
+  time_sec = ((float)tick_ms) * 0.001f;
+  omega = VirtualSensor_GetOmega();
+
+  radius_id1_mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
+  radius_id2_mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
+  wheel_angle_deg = ENCODE_APP_WHEEL_ANGLE_DEG;
+  Encode_App_GetGeometry(&radius_id1_mm, &radius_id2_mm, &wheel_angle_deg);
+
+  body_x_true_mm = VirtualSensor_GetBodyPosX(time_sec);
+  body_y_true_mm = VirtualSensor_GetBodyPosY(time_sec);
+  body_x_slip_start_mm = VirtualSensor_GetBodyPosX(((float)APP_VIRTUAL_SLIP_START_MS) * 0.001f);
+  body_y_slip_start_mm = VirtualSensor_GetBodyPosY(((float)APP_VIRTUAL_SLIP_START_MS) * 0.001f);
+  body_x_slip_end_mm = VirtualSensor_GetBodyPosX(((float)APP_VIRTUAL_SLIP_END_MS) * 0.001f);
+  body_y_slip_end_mm = VirtualSensor_GetBodyPosY(((float)APP_VIRTUAL_SLIP_END_MS) * 0.001f);
+
+  body_x_encoder_mm = VirtualSensor_ApplySlipToPosition(body_x_true_mm,
+                                                        body_x_slip_start_mm,
+                                                        body_x_slip_end_mm,
+                                                        time_sec);
+  body_y_encoder_mm = VirtualSensor_ApplySlipToPosition(body_y_true_mm,
+                                                        body_y_slip_start_mm,
+                                                        body_y_slip_end_mm,
+                                                        time_sec);
+
+  VirtualSensor_BodyToEncoderPath(body_x_encoder_mm,
+                                  body_y_encoder_mm,
+                                  wheel_angle_deg,
+                                  &encoder_path_id1_mm,
+                                  &encoder_path_id2_mm);
+
+  counts_per_mm_id1 = ENCODE_APP_COUNTS_PER_REV / (2.0f * IMU_APP_PI * radius_id1_mm);
+  counts_per_mm_id2 = ENCODE_APP_COUNTS_PER_REV / (2.0f * IMU_APP_PI * radius_id2_mm);
+
+  snapshot.tick_ms = tick_ms;
+  snapshot.body_pos_x_mm = body_x_true_mm;
+  snapshot.body_pos_y_mm = body_y_true_mm;
+  snapshot.body_vel_x_mms = APP_VIRTUAL_VX_BASE_MMS;
+  snapshot.body_vel_y_mms = APP_VIRTUAL_VY_AMPL_MMS * sinf(omega * time_sec);
+  snapshot.yaw_deg = VirtualSensor_WrapDeg(APP_VIRTUAL_YAW_RATE_DEG_S * time_sec);
+  snapshot.pitch_deg = 1.5f * sinf(0.7f * time_sec);
+  snapshot.roll_deg = 1.0f * cosf(0.5f * time_sec);
+  snapshot.accel_x_mps2 = 0.0f;
+  snapshot.accel_y_mps2 = (APP_VIRTUAL_VY_AMPL_MMS * omega * cosf(omega * time_sec)) * 0.001f;
+  snapshot.accel_z_mps2 = 0.0f;
+  snapshot.encoder_total_cnt[0] = VirtualSensor_RoundToCount(encoder_path_id1_mm * counts_per_mm_id1);
+  snapshot.encoder_total_cnt[1] = VirtualSensor_RoundToCount(encoder_path_id2_mm * counts_per_mm_id2);
+  snapshot.encoder_angle_cnt[0] = (uint16_t)(snapshot.encoder_total_cnt[0] & 0x3FFF);
+  snapshot.encoder_angle_cnt[1] = (uint16_t)(snapshot.encoder_total_cnt[1] & 0x3FFF);
+  snapshot.slip_flag = ((APP_VIRTUAL_SLIP_ENABLE != 0U) &&
+                        (tick_ms >= APP_VIRTUAL_SLIP_START_MS) &&
+                        (tick_ms <= APP_VIRTUAL_SLIP_END_MS)) ? 1U : 0U;
+
+  virtualSensorSnapshot = snapshot;
+  *out_snapshot = snapshot;
+}
+#else
+void VirtualSensor_App_Init(void)
+{
+}
+
+void VirtualSensor_App_GetSnapshot(virtual_sensor_snapshot_t *out_snapshot)
+{
+  (void)out_snapshot;
+}
+#endif
+
 void IMU_App_Init(void)
 {
-  /* Step 1: create mutex once for state read/write protection.
-     第1步：仅首次创建互斥锁，保护状态读写。 */
-  if (g_imu_state_mutex == NULL)
+  if (imuStateMutex == NULL)
   {
-    g_imu_state_mutex = osMutexNew(NULL);
+    imuStateMutex = osMutexNew(NULL);
   }
 
-  /* Step 2: lock state before reset.
-     第2步：重置状态前先加锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_imu_state_mutex, osWaitForever);
+    (void)osMutexAcquire(imuStateMutex, osWaitForever);
   }
 
-  /* Step 3: clear fused output state.
-     第3步：清空融合输出状态结构体。 */
-  (void)memset((void *)&g_imu_state, 0, sizeof(g_imu_state));
+  (void)memset((void *)&imuState, 0, sizeof(imuState));
+  imuLastRxTick = osKernelGetTickCount();
+  imuVelXFromAccMms = 0.0f;
+  imuVelYFromAccMms = 0.0f;
+  imuAccelBiasXMps2 = 0.0f;
+  imuAccelBiasYMps2 = 0.0f;
+  imuStaticConfirmCnt = 0U;
+  IMU_App_KalmanInit(&imuAccelKalman[0], IMU_APP_ACC_KALMAN_Q, IMU_APP_ACC_KALMAN_R);
+  IMU_App_KalmanInit(&imuAccelKalman[1], IMU_APP_ACC_KALMAN_Q, IMU_APP_ACC_KALMAN_R);
+  IMU_App_KalmanInit(&imuAccelKalman[2], IMU_APP_ACC_KALMAN_Q, IMU_APP_ACC_KALMAN_R);
+  imuYawFallbackDeg = 0.0f;
+  imuLastRawYawDeg = 0.0f;
+  imuYawFallbackInit = 0U;
+  imuLastRequestTick = 0U;
+  imuBootActionTick = osKernelGetTickCount() + IMU_APP_BOOT_SETTLE_MS;
+  imuRequestCycleCount = 0U;
 
-  /* Step 4: initialize IMU receive freshness timestamp.
-     第4步：初始化IMU接收新鲜度时间戳。 */
-  g_last_imu_rx_tick = osKernelGetTickCount();
-
-  /* Step 5: reset integrated velocity accumulators.
-     第5步：清零IMU积分速度累加器。 */
-  g_vel_from_imu_x_mms = 0.0f;
-  g_vel_from_imu_y_mms = 0.0f;
-  /* Keep temperature-control snapshot if it was preloaded by other module.
-     保留可能由其他模块预加载的温控配置，避免在任务启动顺序变化时被覆盖。 */
-  if (g_temp_ctrl_enable > 1U)
+  if (tempCtrlEnable > 1U)
   {
-    g_temp_ctrl_enable = 0U;
-  }
-  if (g_temp_ctrl_target_cdeg > IMU_APP_TEMP_CTRL_MAX_CDEG)
-  {
-    g_temp_ctrl_target_cdeg = IMU_APP_TEMP_CTRL_DEFAULT_CDEG;
-  }
-
-  /* Step 6: unlock state after initialization.
-     第6步：初始化完成后解锁。 */
-  if (g_imu_state_mutex != NULL)
-  {
-    (void)osMutexRelease(g_imu_state_mutex);
+    tempCtrlEnable = 0U;
   }
 
-  /* Step 7: start configured IMU CAN reception path.
-     第7步：按配置启动IMU对应CAN接收链路。 */
+  if (tempCtrlTargetCdeg > IMU_APP_TEMP_CTRL_MAX_CDEG)
+  {
+    tempCtrlTargetCdeg = IMU_APP_TEMP_CTRL_DEFAULT_CDEG;
+  }
+
+  if (imuStateMutex != NULL)
+  {
+    (void)osMutexRelease(imuStateMutex);
+  }
+
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
+  (void)memset((void *)&imu, 0, sizeof(imu));
+  imu.can_id = 0x01U;
+  imu.mst_id = 0x00U;
+  imu.cur_temp = 25.0f;
+  imu.update = 1U;
+  VirtualSensor_App_Init();
+  return;
+#else
 #if (MESSAGE_APP_CAN_PORT_IMU == MESSAGE_APP_CAN_PORT_CAN2)
   can2_filter_init();
 #else
   can_filter_init();
 #endif
 
-  /* Step 8: force IMU to request mode (task actively polls euler/accel).
-     第8步：将IMU切到查询模式（由任务主动请求欧拉角/加速度）。 */
-  imu_change_to_request();
-
-  /* Step 9: apply latest temperature-control snapshot to IMU registers.
-     第9步：将当前温控配置快照同步到IMU寄存器。 */
-  imu_write_reg(IMU_APP_TEMP_CTRL_REG_ENABLE, (uint32_t)g_temp_ctrl_enable);
-  imu_write_reg(IMU_APP_TEMP_CTRL_REG_TARGET, (uint32_t)g_temp_ctrl_target_cdeg);
+  /* IMU ?????????????????? */
+#endif
 }
 
 void IMU_App_TaskStep(void)
 {
-  /* Step 1: local snapshots and temporaries.
-     第1步：定义局部快照与临时变量。 */
   encode_app_state_t enc_state;
+  uint8_t imu_data_valid;
   float imu_acc_x_mms2;
   float imu_acc_y_mms2;
   float imu_acc_z_mms2;
   float fused_vel_x_mms;
   float fused_vel_y_mms;
   float yaw_rad;
-  float cos_yaw;
-  float sin_yaw;
+  float body_accel_x_mps2;
+  float body_accel_y_mps2;
+  float body_accel_z_mps2;
+  float body_accel_x_filt_mps2;
+  float body_accel_y_filt_mps2;
+  float body_accel_z_filt_mps2;
   float diff_ax;
   float diff_ay;
   float diff_a_norm;
   float alpha_enc;
   uint8_t slip_flag;
+  uint32_t now_tick;
+  float accel_norm_mps2;
+  float gyro_norm_rps;
+  float body_accel_x_corr_mps2;
+  float body_accel_y_corr_mps2;
+  uint8_t imu_static_candidate;
+  uint8_t imu_static_locked;
+  float accel_world_x_mps2;
+  float accel_world_y_mps2;
+  float accel_world_z_mps2;
+  float linear_accel_world_x_mps2;
+  float linear_accel_world_y_mps2;
+  float linear_accel_world_z_mps2;
+  float yaw_rad_value;
+  float pitch_rad_value;
+  float roll_rad_value;
+  float attitude_yaw_deg;
+  float attitude_pitch_deg;
+  float attitude_roll_deg;
+  float raw_yaw_delta_deg;
 
-  /* Step 2: cache current tick for timeout checks.
-     第2步：缓存当前tick用于超时判断。 */
-  uint32_t now_tick = osKernelGetTickCount();
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+  virtual_sensor_snapshot_t snapshot;
+#endif
 
-  /* Step 3: request new IMU data each 2ms loop.
-     第3步：每个2ms周期请求一次IMU数据。 */
-  imu_request_euler();
-  imu_request_accel();
+  now_tick = osKernelGetTickCount();
 
-  /* Step 4: read latest encoder state snapshot.
-     第4步：读取编码器最新状态快照。 */
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
+  VirtualSensor_App_GetSnapshot(&snapshot);
+  imu.yaw = snapshot.yaw_deg;
+  imu.pitch = snapshot.pitch_deg;
+  imu.roll = snapshot.roll_deg;
+  imu.accel[0] = snapshot.accel_x_mps2;
+  imu.accel[1] = snapshot.accel_y_mps2;
+  imu.accel[2] = snapshot.accel_z_mps2;
+  imu.update = 1U;
+  imuLastRxTick = now_tick;
+#else
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
+  if (now_tick >= imuBootActionTick)
+  {
+    if ((imuLastRequestTick == 0U) ||
+        ((now_tick - imuLastRequestTick) >= IMU_APP_TASK_PERIOD_MS))
+    {
+      IMU_App_RequestAll();
+    }
+  }
+#endif
+
   Encode_App_GetState(&enc_state);
 
-  /* Step 5: convert IMU accel from m/s^2 to mm/s^2.
-     第5步：将IMU加速度从m/s^2转换到mm/s^2。 */
-  imu_acc_x_mms2 = imu.accel[0] * IMU_APP_MPS2_TO_MMS2;
-  imu_acc_y_mms2 = imu.accel[1] * IMU_APP_MPS2_TO_MMS2;
-  imu_acc_z_mms2 = imu.accel[2] * IMU_APP_MPS2_TO_MMS2;
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
+  imu_data_valid = ((now_tick - imuLastRxTick) <= IMU_APP_RX_TIMEOUT_MS) ? 1U : 0U;
 
-  /* Step 6: integrate IMU acceleration to short-term velocity estimate.
-     第6步：积分IMU加速度得到短时速度估计。 */
-  g_vel_from_imu_x_mms += imu_acc_x_mms2 * IMU_APP_DT_SEC;
-  g_vel_from_imu_y_mms += imu_acc_y_mms2 * IMU_APP_DT_SEC;
+  /* IMU body axes are sign-aligned to the encoder body frame. */
+  body_accel_x_mps2 = imu.accel[0] * APP_IMU_BODY_X_SIGN;
+  body_accel_y_mps2 = imu.accel[1] * APP_IMU_BODY_Y_SIGN;
+  body_accel_z_mps2 = imu.accel[2] * APP_IMU_BODY_Z_SIGN;
 
-  /* Step 7: if IMU updates are stale, decay integrated velocity to limit drift.
-     第7步：若IMU数据超时，衰减积分速度以抑制漂移。 */
-  if ((now_tick - g_last_imu_rx_tick) > IMU_APP_RX_TIMEOUT_MS)
+  body_accel_x_filt_mps2 = IMU_App_KalmanUpdate(&imuAccelKalman[0], body_accel_x_mps2);
+  body_accel_y_filt_mps2 = IMU_App_KalmanUpdate(&imuAccelKalman[1], body_accel_y_mps2);
+  body_accel_z_filt_mps2 = IMU_App_KalmanUpdate(&imuAccelKalman[2], body_accel_z_mps2);
+
+  accel_norm_mps2 = sqrtf(body_accel_x_filt_mps2 * body_accel_x_filt_mps2 +
+                          body_accel_y_filt_mps2 * body_accel_y_filt_mps2 +
+                          body_accel_z_filt_mps2 * body_accel_z_filt_mps2);
+  gyro_norm_rps = sqrtf(imu.gyro[0] * imu.gyro[0] +
+                        imu.gyro[1] * imu.gyro[1] +
+                        imu.gyro[2] * imu.gyro[2]);
+
+  imu_static_candidate = ((imu_data_valid != 0U) &&
+                          (fabsf(enc_state.vel_body_x_mms) < IMU_APP_STATIC_ENC_VEL_MMS) &&
+                          (fabsf(enc_state.vel_body_y_mms) < IMU_APP_STATIC_ENC_VEL_MMS) &&
+                          (gyro_norm_rps < IMU_APP_STATIC_GYRO_RPS) &&
+                          (fabsf(body_accel_x_filt_mps2) < IMU_APP_STATIC_ACC_XY_MPS2) &&
+                          (fabsf(body_accel_y_filt_mps2) < IMU_APP_STATIC_ACC_XY_MPS2)) ? 1U : 0U;
+
+  if (imu_static_candidate != 0U)
   {
-    g_vel_from_imu_x_mms *= 0.9f;
-    g_vel_from_imu_y_mms *= 0.9f;
+    imuAccelBiasXMps2 += (body_accel_x_filt_mps2 - imuAccelBiasXMps2) * IMU_APP_BIAS_TRACK_ALPHA;
+    imuAccelBiasYMps2 += (body_accel_y_filt_mps2 - imuAccelBiasYMps2) * IMU_APP_BIAS_TRACK_ALPHA;
+    if (imuStaticConfirmCnt < IMU_APP_STATIC_CONFIRM_CNT)
+    {
+      imuStaticConfirmCnt++;
+    }
+  }
+  else
+  {
+    imuStaticConfirmCnt = 0U;
   }
 
-  /* Step 8: compare encoder acceleration with IMU acceleration.
-     第8步：比较编码器加速度与IMU加速度。 */
+  imu_static_locked = (imuStaticConfirmCnt >= IMU_APP_STATIC_CONFIRM_CNT) ? 1U : 0U;
+
+  body_accel_x_corr_mps2 = body_accel_x_filt_mps2 - imuAccelBiasXMps2;
+  body_accel_y_corr_mps2 = body_accel_y_filt_mps2 - imuAccelBiasYMps2;
+
+  if (fabsf(body_accel_x_corr_mps2) < IMU_APP_ACC_DEADBAND_MPS2)
+  {
+    body_accel_x_corr_mps2 = 0.0f;
+  }
+  if (fabsf(body_accel_y_corr_mps2) < IMU_APP_ACC_DEADBAND_MPS2)
+  {
+    body_accel_y_corr_mps2 = 0.0f;
+  }
+
+  imu_acc_x_mms2 = body_accel_x_corr_mps2 * IMU_APP_MPS2_TO_MMS2;
+  imu_acc_y_mms2 = body_accel_y_corr_mps2 * IMU_APP_MPS2_TO_MMS2;
+  imu_acc_z_mms2 = body_accel_z_filt_mps2 * IMU_APP_MPS2_TO_MMS2;
+
+  attitude_yaw_deg = imu.yaw;
+  attitude_pitch_deg = imu.pitch;
+  attitude_roll_deg = imu.roll;
+
+  if (IMU_App_IsQuaternionValid(imu.q[0], imu.q[1], imu.q[2], imu.q[3]) != 0U)
+  {
+    IMU_App_EulerFromQuaternion(imu.q[0],
+                                imu.q[1],
+                                imu.q[2],
+                                imu.q[3],
+                                &attitude_yaw_deg,
+                                &attitude_pitch_deg,
+                                &attitude_roll_deg);
+    imuYawFallbackDeg = attitude_yaw_deg;
+    imuLastRawYawDeg = attitude_yaw_deg;
+    imuYawFallbackInit = 1U;
+  }
+  else
+  {
+    if (imuYawFallbackInit == 0U)
+    {
+      imuYawFallbackDeg = attitude_yaw_deg;
+      imuLastRawYawDeg = attitude_yaw_deg;
+      imuYawFallbackInit = 1U;
+    }
+    else
+    {
+      raw_yaw_delta_deg = IMU_App_WrapAngleDeg(attitude_yaw_deg - imuLastRawYawDeg);
+      if (fabsf(raw_yaw_delta_deg) > 0.20f)
+      {
+        imuYawFallbackDeg = attitude_yaw_deg;
+      }
+      else
+      {
+        imuYawFallbackDeg += imu.gyro[2] * IMU_APP_DT_SEC * IMU_APP_RAD2DEG;
+        imuYawFallbackDeg = IMU_App_WrapAngleDeg(imuYawFallbackDeg);
+      }
+      imuLastRawYawDeg = attitude_yaw_deg;
+      attitude_yaw_deg = imuYawFallbackDeg;
+    }
+  }
+
+  IMU_App_TransformAccelToWorld(attitude_roll_deg,
+                                attitude_pitch_deg,
+                                attitude_yaw_deg,
+                                body_accel_x_filt_mps2,
+                                body_accel_y_filt_mps2,
+                                body_accel_z_filt_mps2,
+                                &accel_world_x_mps2,
+                                &accel_world_y_mps2,
+                                &accel_world_z_mps2);
+
+  linear_accel_world_x_mps2 = accel_world_x_mps2;
+  linear_accel_world_y_mps2 = accel_world_y_mps2;
+  linear_accel_world_z_mps2 = accel_world_z_mps2 - IMU_APP_GRAVITY_MPS2;
+
+  if (fabsf(body_accel_x_corr_mps2) < IMU_APP_INTEG_ACC_GATE_MPS2)
+  {
+    imu_acc_x_mms2 = 0.0f;
+  }
+  if (fabsf(body_accel_y_corr_mps2) < IMU_APP_INTEG_ACC_GATE_MPS2)
+  {
+    imu_acc_y_mms2 = 0.0f;
+  }
+
+  imuVelXFromAccMms += imu_acc_x_mms2 * IMU_APP_DT_SEC;
+  imuVelYFromAccMms += imu_acc_y_mms2 * IMU_APP_DT_SEC;
+
+  if (imu_static_locked != 0U)
+  {
+    imuVelXFromAccMms = 0.0f;
+    imuVelYFromAccMms = 0.0f;
+  }
+  else if (imu_data_valid == 0U)
+  {
+    /*
+      * IMU ??????????????????
+      * IMU ??????????????????
+     */
+    imuVelXFromAccMms *= 0.9f;
+    imuVelYFromAccMms *= 0.9f;
+  }
+  else if ((fabsf(enc_state.vel_body_x_mms) < IMU_APP_STATIC_ENC_VEL_MMS) &&
+           (fabsf(enc_state.vel_body_y_mms) < IMU_APP_STATIC_ENC_VEL_MMS))
+  {
+    imuVelXFromAccMms *= IMU_APP_VEL_DECAY_IDLE;
+    imuVelYFromAccMms *= IMU_APP_VEL_DECAY_IDLE;
+  }
+  else
+  {
+    imuVelXFromAccMms *= IMU_APP_VEL_DECAY_MOVING;
+    imuVelYFromAccMms *= IMU_APP_VEL_DECAY_MOVING;
+  }
+
+  if (imuVelXFromAccMms > IMU_APP_VEL_LIMIT_MMS)
+  {
+    imuVelXFromAccMms = IMU_APP_VEL_LIMIT_MMS;
+  }
+  else if (imuVelXFromAccMms < -IMU_APP_VEL_LIMIT_MMS)
+  {
+    imuVelXFromAccMms = -IMU_APP_VEL_LIMIT_MMS;
+  }
+
+  if (imuVelYFromAccMms > IMU_APP_VEL_LIMIT_MMS)
+  {
+    imuVelYFromAccMms = IMU_APP_VEL_LIMIT_MMS;
+  }
+  else if (imuVelYFromAccMms < -IMU_APP_VEL_LIMIT_MMS)
+  {
+    imuVelYFromAccMms = -IMU_APP_VEL_LIMIT_MMS;
+  }
+
   diff_ax = enc_state.acc_body_x_mms2 - imu_acc_x_mms2;
   diff_ay = enc_state.acc_body_y_mms2 - imu_acc_y_mms2;
   diff_a_norm = sqrtf(diff_ax * diff_ax + diff_ay * diff_ay);
-
-  /* Step 9: determine slip by encoder slip flag or accel mismatch threshold.
-     第9步：依据编码器打滑标志或加速度差阈值判断打滑。 */
   slip_flag = ((enc_state.slip_flag != 0U) || (diff_a_norm > IMU_APP_ACC_DIFF_SLIP_MMS2)) ? 1U : 0U;
-
-  /* Step 10: choose adaptive encoder trust weight.
-     第10步：根据打滑状态选择编码器权重。 */
   alpha_enc = (slip_flag != 0U) ? IMU_APP_ALPHA_ENCODER_SLIP : IMU_APP_ALPHA_ENCODER_NORMAL;
 
-  /* Step 11: fuse body-frame velocity.
-     第11步：融合机体坐标系速度。 */
-  fused_vel_x_mms = alpha_enc * enc_state.vel_body_x_mms + (1.0f - alpha_enc) * g_vel_from_imu_x_mms;
-  fused_vel_y_mms = alpha_enc * enc_state.vel_body_y_mms + (1.0f - alpha_enc) * g_vel_from_imu_y_mms;
+  fused_vel_x_mms = alpha_enc * enc_state.vel_body_x_mms + (1.0f - alpha_enc) * imuVelXFromAccMms;
+  fused_vel_y_mms = alpha_enc * enc_state.vel_body_y_mms + (1.0f - alpha_enc) * imuVelYFromAccMms;
 
-  /* Step 12: convert yaw to radian then compute trig values.
-     第12步：将航向角转弧度并计算三角函数。 */
-  yaw_rad = imu.yaw * IMU_APP_DEG2RAD;
-  cos_yaw = cosf(yaw_rad);
-  sin_yaw = sinf(yaw_rad);
+  yaw_rad = attitude_yaw_deg * IMU_APP_DEG2RAD;
+  yaw_rad_value = yaw_rad;
+  pitch_rad_value = attitude_pitch_deg * IMU_APP_DEG2RAD;
+  roll_rad_value = attitude_roll_deg * IMU_APP_DEG2RAD;
 
-  /* Step 13: lock global state before write.
-     第13步：写入全局状态前加锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_imu_state_mutex, osWaitForever);
+    (void)osMutexAcquire(imuStateMutex, osWaitForever);
   }
 
-  /* Step 14: copy attitude and acceleration raw outputs.
-     第14步：写入姿态与原始加速度输出。 */
-  g_imu_state.yaw_deg = imu.yaw;
-  g_imu_state.pitch_deg = imu.pitch;
-  g_imu_state.roll_deg = imu.roll;
-  g_imu_state.accel_x_mps2 = imu.accel[0];
-  g_imu_state.accel_y_mps2 = imu.accel[1];
-  g_imu_state.accel_z_mps2 = imu.accel[2];
+  imuState.yaw_deg = attitude_yaw_deg;
+  imuState.pitch_deg = attitude_pitch_deg;
+  imuState.roll_deg = attitude_roll_deg;
+  imuState.data_valid = imu_data_valid;
+  imuState.accel_x_mps2 = body_accel_x_filt_mps2;
+  imuState.accel_y_mps2 = body_accel_y_filt_mps2;
+  imuState.accel_z_mps2 = body_accel_z_filt_mps2;
+  imuState.gyro_x_rps = imu.gyro[0];
+  imuState.gyro_y_rps = imu.gyro[1];
+  imuState.gyro_z_rps = imu.gyro[2];
+  imuState.quat_w = imu.q[0];
+  imuState.quat_x = imu.q[1];
+  imuState.quat_y = imu.q[2];
+  imuState.quat_z = imu.q[3];
+  imuState.yaw_rad = yaw_rad_value;
+  imuState.pitch_rad = pitch_rad_value;
+  imuState.roll_rad = roll_rad_value;
+  imuState.accel_norm_mps2 = accel_norm_mps2;
+  imuState.gyro_norm_rps = gyro_norm_rps;
+  imuState.accel_world_x_mps2 = accel_world_x_mps2;
+  imuState.accel_world_y_mps2 = accel_world_y_mps2;
+  imuState.accel_world_z_mps2 = accel_world_z_mps2;
+  imuState.linear_accel_world_x_mps2 = linear_accel_world_x_mps2;
+  imuState.linear_accel_world_y_mps2 = linear_accel_world_y_mps2;
+  imuState.linear_accel_world_z_mps2 = linear_accel_world_z_mps2;
+  imuState.yaw_rate_rps = imu.gyro[2];
+  imuState.yaw_rate_dps = imu.gyro[2] * (180.0f / IMU_APP_PI);
+  imuState.fused_vel_body_x_mms = fused_vel_x_mms;
+  imuState.fused_vel_body_y_mms = fused_vel_y_mms;
+  imuState.imu_vel_body_x_mms = imuVelXFromAccMms;
+  imuState.imu_vel_body_y_mms = imuVelYFromAccMms;
+  imuState.fused_pos_world_x_mm = enc_state.pos_world_x_mm;
+  imuState.fused_pos_world_y_mm = enc_state.pos_world_y_mm;
+  imuState.slip_flag = slip_flag;
+  imuState.motion_state = IMU_App_ClassifyMotion(body_accel_x_filt_mps2,
+                                                 body_accel_y_filt_mps2,
+                                                 enc_state.vel_body_x_mms,
+                                                 enc_state.vel_body_y_mms,
+                                                 slip_flag);
+  imuState.last_rx_tick = imuLastRxTick;
+  imuState.temperature_degC = imu.cur_temp;
 
-  /* Step 15: publish fused body-frame velocity.
-     第15步：写入融合后的机体系速度。 */
-  g_imu_state.fused_vel_body_x_mms = fused_vel_x_mms;
-  g_imu_state.fused_vel_body_y_mms = fused_vel_y_mms;
-
-  /* Step 16: integrate fused velocity to world-frame position.
-     第16步：将融合速度积分为世界系位置。 */
-  g_imu_state.fused_pos_world_x_mm += (cos_yaw * fused_vel_x_mms - sin_yaw * fused_vel_y_mms) * IMU_APP_DT_SEC;
-  g_imu_state.fused_pos_world_y_mm += (sin_yaw * fused_vel_x_mms + cos_yaw * fused_vel_y_mms) * IMU_APP_DT_SEC;
-
-  /* Step 17: publish slip flag and motion classification.
-     第17步：写入打滑标志与运动状态分类。 */
-  g_imu_state.slip_flag = slip_flag;
-  g_imu_state.motion_state = IMU_App_ClassifyMotion(imu_acc_x_mms2 / IMU_APP_MPS2_TO_MMS2,
-                                                    imu_acc_y_mms2 / IMU_APP_MPS2_TO_MMS2,
-                                                    enc_state.vel_body_x_mms,
-                                                    enc_state.vel_body_y_mms,
-                                                    slip_flag);
-
-  /* Step 18: unlock global state.
-     第18步：解锁全局状态。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexRelease(g_imu_state_mutex);
+    (void)osMutexRelease(imuStateMutex);
   }
 
-  /* Step 19: keep z-acc temporary consumed to silence unused-warning.
-     第19步：显式使用z向临时变量，避免编译器未使用告警。 */
   (void)imu_acc_z_mms2;
 }
 
 void IMU_App_OnCanRx(const CAN_RxHeaderTypeDef *header, const uint8_t data[8])
 {
-  /* Step 1: null pointer guard.
-     第1步：空指针保护。 */
+#if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
+  (void)header;
+  (void)data;
+  return;
+#else
   if ((header == NULL) || (data == NULL))
   {
     return;
   }
 
-  /* Step 2: only accept standard CAN frame.
-     第2步：仅处理标准帧。 */
+  /* IMU ?????????????????? */
   if (header->IDE != CAN_ID_STD)
   {
     return;
   }
 
-  /* Step 3: accept only IMU-related IDs.
-     第3步：仅接受IMU相关ID。 */
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
   if ((header->StdId != imu.mst_id) && (header->StdId != imu.can_id))
   {
     return;
   }
 
-  /* Step 4: require full 8-byte payload.
-     第4步：要求完整8字节负载。 */
+  /* IMU ?????????????????? */
   if (header->DLC < 8U)
   {
     return;
   }
 
-  /* Step 5: payload[0] must be known DM_IMU data type 1~4.
-     第5步：payload[0]必须是DM_IMU已知数据类型1~4。 */
+  /* IMU ?????????????????? */
   if ((data[0] < 1U) || (data[0] > 4U))
   {
     return;
   }
 
-  /* Step 6: parse payload into imu global object.
-     第6步：解析载荷并更新imu全局对象。 */
+  /*
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+    * IMU ??????????????????
+   */
   IMU_UpdateData(data);
-
-  /* Step 7: mark imu data updated.
-     第7步：标记IMU数据已更新。 */
+  /* IMU ?????????????????? */
   imu.update = 1U;
-
-  /* Step 8: refresh IMU receive timestamp.
-     第8步：刷新IMU接收时间戳。 */
-  g_last_imu_rx_tick = osKernelGetTickCount();
+  /* IMU ?????????????????? */
+  imuLastRxTick = osKernelGetTickCount();
+#endif
 }
 
 void IMU_App_GetState(imu_app_state_t *out_state)
 {
-  /* Step 1: null pointer guard.
-     第1步：空指针保护。 */
   if (out_state == NULL)
   {
     return;
   }
 
-  /* Step 2: lock state before copying snapshot.
-     第2步：复制快照前加锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_imu_state_mutex, osWaitForever);
+    (void)osMutexAcquire(imuStateMutex, osWaitForever);
   }
 
-  /* Step 3: copy global state to caller buffer.
-     第3步：将全局状态复制到调用方缓冲区。 */
-  (void)memcpy(out_state, (const void *)&g_imu_state, sizeof(imu_app_state_t));
+  (void)memcpy(out_state, (const void *)&imuState, sizeof(imu_app_state_t));
 
-  /* Step 4: unlock state after copy.
-     第4步：复制完成后解锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexRelease(g_imu_state_mutex);
+    (void)osMutexRelease(imuStateMutex);
   }
+}
+
+void IMU_App_GetRawDriverState(imu_t *out_imu_raw)
+{
+  if (out_imu_raw == NULL)
+  {
+    return;
+  }
+
+  (void)memcpy((void *)out_imu_raw, (const void *)&imu, sizeof(imu_t));
 }
 
 HAL_StatusTypeDef IMU_App_SetTempControl(uint8_t enable, uint16_t target_temp_cdeg)
 {
-  /* Step 1: validate input range.
-     第1步：校验输入参数范围。 */
-  if ((enable > 1U) ||
-      (target_temp_cdeg > IMU_APP_TEMP_CTRL_MAX_CDEG))
+  if ((enable > 1U) || (target_temp_cdeg > IMU_APP_TEMP_CTRL_MAX_CDEG))
   {
     return HAL_ERROR;
   }
 
-  /* Step 2: lock shared state before updating config snapshot.
-     第2步：更新配置快照前先加锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_imu_state_mutex, osWaitForever);
+    (void)osMutexAcquire(imuStateMutex, osWaitForever);
   }
 
-  g_temp_ctrl_enable = enable;
-  g_temp_ctrl_target_cdeg = target_temp_cdeg;
+  tempCtrlEnable = enable;
+  tempCtrlTargetCdeg = target_temp_cdeg;
 
-  /* Step 3: unlock after state update.
-     第3步：状态更新后解锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexRelease(g_imu_state_mutex);
+    (void)osMutexRelease(imuStateMutex);
   }
 
-  /* Step 4: send configuration command to DM_IMU.
-     第4步：向DM_IMU下发温控配置命令。 */
+#if (APP_VIRTUAL_SENSOR_ENABLE == 0U)
   imu_write_reg(IMU_APP_TEMP_CTRL_REG_ENABLE, (uint32_t)enable);
   imu_write_reg(IMU_APP_TEMP_CTRL_REG_TARGET, (uint32_t)target_temp_cdeg);
+#endif
 
   return HAL_OK;
 }
 
 void IMU_App_GetTempControl(uint8_t *enable, uint16_t *target_temp_cdeg)
 {
-  /* Step 1: lock shared snapshot before reading.
-     第1步：读取快照前加锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_imu_state_mutex, osWaitForever);
+    (void)osMutexAcquire(imuStateMutex, osWaitForever);
   }
 
   if (enable != NULL)
   {
-    *enable = g_temp_ctrl_enable;
+    *enable = tempCtrlEnable;
   }
 
   if (target_temp_cdeg != NULL)
   {
-    *target_temp_cdeg = g_temp_ctrl_target_cdeg;
+    *target_temp_cdeg = tempCtrlTargetCdeg;
   }
 
-  /* Step 2: unlock after copy.
-     第2步：拷贝完成后解锁。 */
-  if (g_imu_state_mutex != NULL)
+  if (imuStateMutex != NULL)
   {
-    (void)osMutexRelease(g_imu_state_mutex);
+    (void)osMutexRelease(imuStateMutex);
   }
 }

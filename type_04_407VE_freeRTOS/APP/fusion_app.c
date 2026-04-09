@@ -1,5 +1,6 @@
 #include "fusion_app.h"
 
+#include "app_build_config.h"
 #include "encode_app.h"
 #include "lidar_app.h"
 #include "cmsis_os.h"
@@ -7,304 +8,457 @@
 #include <math.h>
 #include <string.h>
 
-/* Fixed-step interval for 500Hz loop. / 500Hz固定步长（秒）。 */
-#define FUSION_APP_DT_SEC                    (0.002f)
+#define FUSION_APP_MOVE_SPEED_TH_MMS          (APP_FUSION_MOVE_SPEED_TH_MMS)
+#define FUSION_APP_IMU_SLIP_CONFIRM_CNT       (APP_FUSION_IMU_SLIP_CONFIRM_CNT)
+#define FUSION_APP_IMU_SLIP_RELEASE_CNT       (APP_FUSION_IMU_SLIP_RELEASE_CNT)
+#define FUSION_APP_IMU_SLIP_CONFIRM_X_CNT     (APP_FUSION_IMU_SLIP_CONFIRM_X_CNT)
+#define FUSION_APP_IMU_SLIP_RELEASE_X_CNT     (APP_FUSION_IMU_SLIP_RELEASE_X_CNT)
+#define FUSION_APP_IMU_VEL_COMPARE_SCALE_X    (APP_FUSION_IMU_VEL_COMPARE_SCALE_X)
+#define FUSION_APP_IMU_VEL_COMPARE_SCALE_Y    (APP_FUSION_IMU_VEL_COMPARE_SCALE_Y)
+#define FUSION_APP_IMU_VEL_DIFF_X_MMS         (APP_FUSION_IMU_SLIP_VEL_DIFF_X_MMS)
+#define FUSION_APP_IMU_VEL_DIFF_Y_MMS         (APP_FUSION_IMU_SLIP_VEL_DIFF_Y_MMS)
+#define FUSION_APP_IMU_VEL_RATIO_X            (APP_FUSION_IMU_SLIP_VEL_RATIO_X)
+#define FUSION_APP_IMU_VEL_RATIO_Y            (APP_FUSION_IMU_SLIP_VEL_RATIO_Y)
+#define FUSION_APP_IMU_VEL_RATIO_EPS_MMS      (APP_FUSION_IMU_SLIP_VEL_RATIO_EPS_MMS)
+#define FUSION_APP_IMU_STATIC_ENC_X_MMS       (APP_FUSION_IMU_STATIC_ENC_X_MMS)
+#define FUSION_APP_IMU_STATIC_ENC_Y_MMS       (APP_FUSION_IMU_STATIC_ENC_Y_MMS)
+#define FUSION_APP_IMU_STATIC_VEL_X_MMS       (APP_FUSION_IMU_STATIC_VEL_X_MMS)
+#define FUSION_APP_IMU_STATIC_VEL_Y_MMS       (APP_FUSION_IMU_STATIC_VEL_Y_MMS)
+#define FUSION_APP_SLIP_ENC_LPF_ALPHA         (APP_FUSION_SLIP_ENC_VEL_LPF_ALPHA)
+#define FUSION_APP_SLIP_IMU_LPF_ALPHA         (APP_FUSION_SLIP_IMU_VEL_LPF_ALPHA)
+#define FUSION_APP_HEIGHT_OFFSET_MM           (APP_FUSION_HEIGHT_OFFSET_MM)
 
-/* Terrain compensation tuning parameters. / 地形补偿调参参数。 */
-#define FUSION_APP_HEIGHT_DEADBAND_MM        (3.0f)
-#define FUSION_APP_HEIGHT_GAIN               (0.0025f)
-#define FUSION_APP_SCALE_MIN                 (0.85f)
-#define FUSION_APP_SCALE_MAX                 (1.15f)
+static volatile fusion_app_state_t fusionState;
+static osMutexId_t fusionStateMutex = NULL;
+static float s_fused_pos_x_mm = 0.0f;
+static float s_fused_pos_y_mm = 0.0f;
+static uint8_t s_slip_x_latched = 0U;
+static uint8_t s_slip_y_latched = 0U;
+static uint8_t s_slip_x_confirm_cnt = 0U;
+static uint8_t s_slip_y_confirm_cnt = 0U;
+static uint8_t s_slip_x_release_cnt = 0U;
+static uint8_t s_slip_y_release_cnt = 0U;
+static float s_slip_enc_vx_lpf_mms = 0.0f;
+static float s_slip_enc_vy_lpf_mms = 0.0f;
+static float s_slip_imu_vx_lpf_mms = 0.0f;
+static float s_slip_imu_vy_lpf_mms = 0.0f;
+static float s_slip_enc_vx_base_mms = 0.0f;
+static float s_slip_enc_vy_base_mms = 0.0f;
+static float s_slip_imu_vx_base_mms = 0.0f;
+static float s_slip_imu_vy_base_mms = 0.0f;
 
-/* Degree-to-radian factor. / 角度转弧度系数。 */
-#define FUSION_APP_DEG2RAD                   (0.01745329252f)
-
-/* Shared fusion output state. / 融合输出共享状态。 */
-static volatile fusion_app_state_t g_fusion_state;
-/* Mutex for protecting g_fusion_state. / 保护g_fusion_state的互斥锁。 */
-static osMutexId_t g_fusion_state_mutex = NULL;
-
-/* Previous yaw sample for midpoint-heading integration.
- * 用于中值航向积分的上一时刻航向角。 */
-static float g_prev_yaw_deg = 0.0f;
-/* Whether previous yaw is initialized. / 上一帧航向角是否已初始化。 */
-static uint8_t g_prev_yaw_valid = 0U;
-
-/**
- * @brief Clamp input value to [min_v, max_v].
- * @brief 将输入限制在[min_v, max_v]范围内。
- */
-static float Fusion_App_Clamp(float value, float min_v, float max_v)
+static float Fusion_App_AbsF(float value)
 {
-  /* If value below lower bound, return lower bound. / 低于下限则返回下限。 */
-  if (value < min_v)
+  return (value >= 0.0f) ? value : -value;
+}
+
+static float Fusion_App_ClampNonNegative(float value)
+{
+  if (value < 0.0f)
   {
-    return min_v;
+    return 0.0f;
   }
 
-  /* If value above upper bound, return upper bound. / 高于上限则返回上限。 */
-  if (value > max_v)
-  {
-    return max_v;
-  }
-
-  /* Value already in range. / 范围内则原样返回。 */
   return value;
 }
 
-/**
- * @brief Wrap yaw delta into [-180, 180] degrees.
- * @brief 将航向角差归一化到[-180, 180]度。
- */
-static float Fusion_App_WrapYawDelta(float delta_deg)
+static float Fusion_App_LpfUpdate(float prev_value, float input_value, float alpha)
 {
-  /* Remove full turns until within upper bound. / 去除整圈直到不大于180度。 */
-  while (delta_deg > 180.0f)
+  if (alpha <= 0.0f)
   {
-    delta_deg -= 360.0f;
+    return prev_value;
   }
-
-  /* Add full turns until within lower bound. / 增加整圈直到不小于-180度。 */
-  while (delta_deg < -180.0f)
+  if (alpha >= 1.0f)
   {
-    delta_deg += 360.0f;
+    return input_value;
   }
-
-  /* Return normalized delta. / 返回归一化结果。 */
-  return delta_deg;
-}
-
-/**
- * @brief Compute terrain scale from lidar height.
- * @brief 根据ToF高度计算地形补偿缩放因子。
- */
-static float Fusion_App_ComputeTerrainScale(const lidar_app_state_t *lidar_state)
-{
-  /* Default: no compensation. / 默认不补偿。 */
-  float scale = 1.0f;
-
-  /* Invalid input or invalid lidar sample -> keep default scale.
-   * 无输入或激光数据无效时，保持1.0。 */
-  if ((lidar_state == NULL) || (lidar_state->valid == 0U))
-  {
-    return scale;
-  }
-
-  {
-    /* Height error relative to reference ground distance.
-     * 当前高度相对参考高度的偏差。 */
-    float height_err = lidar_state->filtered_distance_mm - FUSION_APP_REF_GROUND_MM;
-
-    /* Ignore tiny fluctuation in deadband.
-     * 死区内的小波动不参与补偿。 */
-    if (fabsf(height_err) > FUSION_APP_HEIGHT_DEADBAND_MM)
-    {
-      /* Linear compensation model.
-       * 线性缩放补偿模型。 */
-      scale = 1.0f - (height_err * FUSION_APP_HEIGHT_GAIN);
-    }
-  }
-
-  /* Hard-limit scale for stability.
-   * 对补偿系数做上下限钳制，避免异常。 */
-  return Fusion_App_Clamp(scale, FUSION_APP_SCALE_MIN, FUSION_APP_SCALE_MAX);
+  return prev_value + alpha * (input_value - prev_value);
 }
 
 void Fusion_App_Init(void)
 {
-  /* Create mutex once.
-   * 仅首次创建互斥锁。 */
-  if (g_fusion_state_mutex == NULL)
+  if (fusionStateMutex == NULL)
   {
-    g_fusion_state_mutex = osMutexNew(NULL);
+    fusionStateMutex = osMutexNew(NULL);
   }
 
-  /* Lock state before initialization if mutex exists.
-   * 若互斥锁存在，先上锁再初始化状态。 */
-  if (g_fusion_state_mutex != NULL)
+  if (fusionStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_fusion_state_mutex, osWaitForever);
+    (void)osMutexAcquire(fusionStateMutex, osWaitForever);
   }
 
-  /* Clear all state fields.
-   * 清零所有融合状态字段。 */
-  (void)memset((void *)&g_fusion_state, 0, sizeof(g_fusion_state));
-  /* Reset yaw history.
-   * 重置航向角历史。 */
-  g_prev_yaw_deg = 0.0f;
-  g_prev_yaw_valid = 0U;
+  (void)memset((void *)&fusionState, 0, sizeof(fusionState));
+  s_fused_pos_x_mm = 0.0f;
+  s_fused_pos_y_mm = 0.0f;
+  s_slip_x_latched = 0U;
+  s_slip_y_latched = 0U;
+  s_slip_x_confirm_cnt = 0U;
+  s_slip_y_confirm_cnt = 0U;
+  s_slip_x_release_cnt = 0U;
+  s_slip_y_release_cnt = 0U;
+  s_slip_enc_vx_lpf_mms = 0.0f;
+  s_slip_enc_vy_lpf_mms = 0.0f;
+  s_slip_imu_vx_lpf_mms = 0.0f;
+  s_slip_imu_vy_lpf_mms = 0.0f;
+  s_slip_enc_vx_base_mms = 0.0f;
+  s_slip_enc_vy_base_mms = 0.0f;
+  s_slip_imu_vx_base_mms = 0.0f;
+  s_slip_imu_vy_base_mms = 0.0f;
+  s_slip_enc_vx_base_mms = 0.0f;
+  s_slip_enc_vy_base_mms = 0.0f;
+  s_slip_imu_vx_base_mms = 0.0f;
+  s_slip_imu_vy_base_mms = 0.0f;
 
-  /* Unlock after init.
-   * 初始化结束后解锁。 */
-  if (g_fusion_state_mutex != NULL)
+  if (fusionStateMutex != NULL)
   {
-    (void)osMutexRelease(g_fusion_state_mutex);
+    (void)osMutexRelease(fusionStateMutex);
   }
 }
 
 void Fusion_App_TaskStep(void)
 {
-  /* Local copy of encoder state.
-   * 本周期编码器状态快照。 */
   encode_app_state_t enc_state;
-  /* Local copy of IMU state.
-   * 本周期IMU状态快照。 */
-  imu_app_state_t imu_state;
-  /* Local copy of lidar state.
-   * 本周期ToF状态快照。 */
   lidar_app_state_t lidar_state;
-
-  /* Terrain compensation scale.
-   * 地形补偿系数。 */
-  float terrain_scale;
-  /* Compensated body-frame displacement increments.
-   * 补偿后的机体系位移增量。 */
-  float delta_x_comp_mm;
-  float delta_y_comp_mm;
-
-  /* Yaw delta and midpoint yaw for integration.
-   * 航向差与中值航向角。 */
-  float yaw_delta_deg;
-  float yaw_mid_deg;
-
-  /* Yaw in radians and trig cache.
-   * 航向弧度值及三角函数缓存。 */
-  float yaw_rad;
-  float cos_yaw;
-  float sin_yaw;
-
-  /* Rotated world-frame increments.
-   * 旋转到世界系后的位移增量。 */
-  float delta_x_world_mm;
-  float delta_y_world_mm;
-
-  /* Final slip flag from IMU and encoder.
-   * IMU与编码器联合打滑标志。 */
+  imu_app_state_t imu_state;
+  float fused_dx_mm;
+  float fused_dy_mm;
+  float ground_raw_mm;
+  float ground_filtered_mm;
+  float enc_vel_cmp_x_mms;
+  float enc_vel_cmp_y_mms;
+  float imu_vel_cmp_x_mms;
+  float imu_vel_cmp_y_mms;
+  float vel_diff_x_mms;
+  float vel_diff_y_mms;
+  float vel_gap_x_mms;
+  float vel_gap_y_mms;
+  float vel_ratio_x;
+  float vel_ratio_y;
+  float enc_vel_hp_x_mms;
+  float enc_vel_hp_y_mms;
+  float imu_vel_hp_x_mms;
+  float imu_vel_hp_y_mms;
+  uint8_t tof_hold_active;
+  uint8_t slip_x_suspect;
+  uint8_t slip_y_suspect;
+  uint8_t slip_x_active;
+  uint8_t slip_y_active;
+  uint8_t slip_x_release_ready;
+  uint8_t slip_y_release_ready;
   uint8_t slip_flag;
 
-  /* Read producer states once at task beginning.
-   * 任务开始时读取各传感器状态快照。 */
   Encode_App_GetState(&enc_state);
-  IMU_App_GetState(&imu_state);
   Lidar_App_GetState(&lidar_state);
+  IMU_App_GetState(&imu_state);
 
-  /* Paper-style step 1:
-   * use odometer body increment and apply terrain compensation.
-   * 论文步骤1：使用编码器机体系增量并进行地形高度补偿。 */
-  terrain_scale = Fusion_App_ComputeTerrainScale(&lidar_state);
-  delta_x_comp_mm = enc_state.delta_body_x_mm * terrain_scale;
-  delta_y_comp_mm = enc_state.delta_body_y_mm * terrain_scale;
+  tof_hold_active = ((lidar_state.hold_update_active != 0U) ||
+                     ((lidar_state.valid != 0U) &&
+                      (lidar_state.max_hold_height_mm != 0U) &&
+                      (lidar_state.filtered_distance_mm > (float)lidar_state.max_hold_height_mm))) ? 1U : 0U;
 
-  /* Paper-style step 2:
-   * use midpoint heading from two adjacent yaw samples.
-   * 论文步骤2：使用相邻两帧航向角中值进行坐标旋转。 */
-  if (g_prev_yaw_valid == 0U)
+  s_slip_enc_vx_lpf_mms = Fusion_App_LpfUpdate(s_slip_enc_vx_lpf_mms,
+                                               enc_state.vel_body_x_mms,
+                                               FUSION_APP_SLIP_ENC_LPF_ALPHA);
+  s_slip_enc_vy_lpf_mms = Fusion_App_LpfUpdate(s_slip_enc_vy_lpf_mms,
+                                               enc_state.vel_body_y_mms,
+                                               FUSION_APP_SLIP_ENC_LPF_ALPHA);
+  s_slip_imu_vx_lpf_mms = Fusion_App_LpfUpdate(s_slip_imu_vx_lpf_mms,
+                                               imu_state.imu_vel_body_x_mms * FUSION_APP_IMU_VEL_COMPARE_SCALE_X,
+                                               FUSION_APP_SLIP_IMU_LPF_ALPHA);
+  s_slip_imu_vy_lpf_mms = Fusion_App_LpfUpdate(s_slip_imu_vy_lpf_mms,
+                                               imu_state.imu_vel_body_y_mms * FUSION_APP_IMU_VEL_COMPARE_SCALE_Y,
+                                               FUSION_APP_SLIP_IMU_LPF_ALPHA);
+
+  enc_vel_cmp_x_mms = s_slip_enc_vx_lpf_mms;
+  enc_vel_cmp_y_mms = s_slip_enc_vy_lpf_mms;
+  imu_vel_cmp_x_mms = s_slip_imu_vx_lpf_mms;
+  imu_vel_cmp_y_mms = s_slip_imu_vy_lpf_mms;
+
+  s_slip_enc_vx_base_mms = Fusion_App_LpfUpdate(s_slip_enc_vx_base_mms,
+                                                enc_vel_cmp_x_mms,
+                                                0.02f);
+  s_slip_enc_vy_base_mms = Fusion_App_LpfUpdate(s_slip_enc_vy_base_mms,
+                                                enc_vel_cmp_y_mms,
+                                                0.02f);
+  s_slip_imu_vx_base_mms = Fusion_App_LpfUpdate(s_slip_imu_vx_base_mms,
+                                                imu_vel_cmp_x_mms,
+                                                0.02f);
+  s_slip_imu_vy_base_mms = Fusion_App_LpfUpdate(s_slip_imu_vy_base_mms,
+                                                imu_vel_cmp_y_mms,
+                                                0.02f);
+
+  enc_vel_hp_x_mms = enc_vel_cmp_x_mms - s_slip_enc_vx_base_mms;
+  enc_vel_hp_y_mms = enc_vel_cmp_y_mms - s_slip_enc_vy_base_mms;
+  imu_vel_hp_x_mms = imu_vel_cmp_x_mms - s_slip_imu_vx_base_mms;
+  imu_vel_hp_y_mms = imu_vel_cmp_y_mms - s_slip_imu_vy_base_mms;
+
+  vel_diff_x_mms = Fusion_App_AbsF(enc_vel_hp_x_mms - imu_vel_hp_x_mms);
+  vel_diff_y_mms = Fusion_App_AbsF(enc_vel_hp_y_mms - imu_vel_hp_y_mms);
+  vel_gap_x_mms = Fusion_App_AbsF(enc_vel_hp_x_mms) - Fusion_App_AbsF(imu_vel_hp_x_mms);
+  vel_gap_y_mms = Fusion_App_AbsF(enc_vel_hp_y_mms) - Fusion_App_AbsF(imu_vel_hp_y_mms);
+  vel_ratio_x = Fusion_App_ClampNonNegative(vel_gap_x_mms) / (Fusion_App_AbsF(enc_vel_hp_x_mms) + FUSION_APP_IMU_VEL_RATIO_EPS_MMS);
+  vel_ratio_y = Fusion_App_ClampNonNegative(vel_gap_y_mms) / (Fusion_App_AbsF(enc_vel_hp_y_mms) + FUSION_APP_IMU_VEL_RATIO_EPS_MMS);
+
+  slip_x_suspect = 0U;
+  slip_y_suspect = 0U;
+  slip_x_release_ready = 0U;
+  slip_y_release_ready = 0U;
+
+  if (imu_state.data_valid != 0U)
   {
-    /* First valid sample: no delta available yet.
-     * 首帧无历史差分，直接使用当前值。 */
-    yaw_delta_deg = 0.0f;
-    yaw_mid_deg = imu_state.yaw_deg;
-    g_prev_yaw_deg = imu_state.yaw_deg;
-    g_prev_yaw_valid = 1U;
+    if ((Fusion_App_AbsF(enc_vel_hp_x_mms) >= APP_FUSION_IMU_SLIP_MIN_VEL_X_MMS) &&
+        (vel_gap_x_mms >= FUSION_APP_IMU_VEL_DIFF_X_MMS) &&
+        (vel_ratio_x >= FUSION_APP_IMU_VEL_RATIO_X))
+    {
+      slip_x_suspect = 1U;
+    }
+
+    if ((Fusion_App_AbsF(enc_vel_hp_y_mms) >= APP_FUSION_IMU_SLIP_MIN_VEL_Y_MMS) &&
+        (vel_gap_y_mms >= FUSION_APP_IMU_VEL_DIFF_Y_MMS) &&
+        (vel_ratio_y >= FUSION_APP_IMU_VEL_RATIO_Y))
+    {
+      slip_y_suspect = 1U;
+    }
+
+    if ((Fusion_App_AbsF(enc_vel_cmp_x_mms) < FUSION_APP_IMU_STATIC_ENC_X_MMS) &&
+        (Fusion_App_AbsF(imu_vel_cmp_x_mms) < FUSION_APP_IMU_STATIC_VEL_X_MMS))
+    {
+      slip_x_release_ready = 1U;
+    }
+
+    if ((Fusion_App_AbsF(enc_vel_cmp_y_mms) < FUSION_APP_IMU_STATIC_ENC_Y_MMS) &&
+        (Fusion_App_AbsF(imu_vel_cmp_y_mms) < FUSION_APP_IMU_STATIC_VEL_Y_MMS))
+    {
+      slip_y_release_ready = 1U;
+    }
+  }
+
+  if (slip_x_suspect != 0U)
+  {
+    if (s_slip_x_confirm_cnt < FUSION_APP_IMU_SLIP_CONFIRM_X_CNT)
+    {
+      s_slip_x_confirm_cnt++;
+    }
+    s_slip_x_release_cnt = 0U;
+    if (s_slip_x_confirm_cnt >= FUSION_APP_IMU_SLIP_CONFIRM_X_CNT)
+    {
+      s_slip_x_latched = 1U;
+    }
   }
   else
   {
-    /* Compute wrapped yaw delta to avoid 360deg jump.
-     * 计算归一化航向角差，避免跨360度跳变。 */
-    yaw_delta_deg = Fusion_App_WrapYawDelta(imu_state.yaw_deg - g_prev_yaw_deg);
-    /* Midpoint heading for better incremental rotation.
-     * 使用中值航向提升小步积分稳定性。 */
-    yaw_mid_deg = g_prev_yaw_deg + (0.5f * yaw_delta_deg);
-    /* Advance previous yaw by wrapped delta.
-     * 用归一化差值推进历史航向。 */
-    g_prev_yaw_deg = Fusion_App_WrapYawDelta(g_prev_yaw_deg + yaw_delta_deg);
+    s_slip_x_confirm_cnt = 0U;
+    if (s_slip_x_latched != 0U)
+    {
+      if (slip_x_release_ready != 0U)
+      {
+        if (s_slip_x_release_cnt < FUSION_APP_IMU_SLIP_RELEASE_X_CNT)
+        {
+          s_slip_x_release_cnt++;
+        }
+        if (s_slip_x_release_cnt >= FUSION_APP_IMU_SLIP_RELEASE_X_CNT)
+        {
+          s_slip_x_latched = 0U;
+          s_slip_x_release_cnt = 0U;
+        }
+      }
+      else
+      {
+        s_slip_x_release_cnt = 0U;
+      }
+    }
   }
 
-  /* Convert midpoint yaw to radians.
-   * 中值航向角转弧度。 */
-  yaw_rad = yaw_mid_deg * FUSION_APP_DEG2RAD;
-  /* Cache trigonometric terms.
-   * 预计算三角函数。 */
-  cos_yaw = cosf(yaw_rad);
-  sin_yaw = sinf(yaw_rad);
-
-  /* Rotate body increments to world frame.
-   * 将机体系增量旋转到世界系。 */
-  delta_x_world_mm = cos_yaw * delta_x_comp_mm - sin_yaw * delta_y_comp_mm;
-  delta_y_world_mm = sin_yaw * delta_x_comp_mm + cos_yaw * delta_y_comp_mm;
-
-  /* Slip if either subsystem reports slip.
-   * 任一子系统判定打滑则融合输出打滑。 */
-  slip_flag = ((imu_state.slip_flag != 0U) || (enc_state.slip_flag != 0U)) ? 1U : 0U;
-
-  /* Lock shared output state before write.
-   * 写共享状态前先加锁。 */
-  if (g_fusion_state_mutex != NULL)
+  if (slip_y_suspect != 0U)
   {
-    (void)osMutexAcquire(g_fusion_state_mutex, osWaitForever);
+    if (s_slip_y_confirm_cnt < FUSION_APP_IMU_SLIP_CONFIRM_CNT)
+    {
+      s_slip_y_confirm_cnt++;
+    }
+    s_slip_y_release_cnt = 0U;
+    if (s_slip_y_confirm_cnt >= FUSION_APP_IMU_SLIP_CONFIRM_CNT)
+    {
+      s_slip_y_latched = 1U;
+    }
+  }
+  else
+  {
+    s_slip_y_confirm_cnt = 0U;
+    if (s_slip_y_latched != 0U)
+    {
+      if (slip_y_release_ready != 0U)
+      {
+        if (s_slip_y_release_cnt < FUSION_APP_IMU_SLIP_RELEASE_CNT)
+        {
+          s_slip_y_release_cnt++;
+        }
+        if (s_slip_y_release_cnt >= FUSION_APP_IMU_SLIP_RELEASE_CNT)
+        {
+          s_slip_y_latched = 0U;
+          s_slip_y_release_cnt = 0U;
+        }
+      }
+      else
+      {
+        s_slip_y_release_cnt = 0U;
+      }
+    }
   }
 
-  /* Update heading and terrain metrics.
-   * 更新航向与地形相关量。 */
-  g_fusion_state.yaw_deg = imu_state.yaw_deg;
-  g_fusion_state.terrain_scale = terrain_scale;
-  g_fusion_state.ground_distance_mm = lidar_state.filtered_distance_mm;
-  g_fusion_state.ground_valid = lidar_state.valid;
+  slip_x_active = s_slip_x_latched;
+  slip_y_active = s_slip_y_latched;
 
-  /* Update compensated body-frame increments.
-   * 更新补偿后的机体系增量。 */
-  g_fusion_state.delta_body_x_comp_mm = delta_x_comp_mm;
-  g_fusion_state.delta_body_y_comp_mm = delta_y_comp_mm;
+  slip_flag = (uint8_t)((enc_state.slip_flag != 0U) ||
+                        (imu_state.slip_flag != 0U) ||
+                        (imu_state.motion_state == IMU_APP_MOTION_SLIP) ||
+                        (slip_x_active != 0U) ||
+                        (slip_y_active != 0U));
 
-  /* Convert increment to body velocity.
-   * 由位移增量计算机体系速度。 */
-  g_fusion_state.vel_body_x_mms = delta_x_comp_mm / FUSION_APP_DT_SEC;
-  g_fusion_state.vel_body_y_mms = delta_y_comp_mm / FUSION_APP_DT_SEC;
+  fused_dx_mm = enc_state.delta_body_x_mm;
+  fused_dy_mm = enc_state.delta_body_y_mm;
 
-  /* Paper-style step 3:
-   * integrate world-frame displacement to world position.
-   * 论文步骤3：世界系位移增量积分到世界系位置。 */
-  g_fusion_state.pos_world_x_mm += delta_x_world_mm;
-  g_fusion_state.pos_world_y_mm += delta_y_world_mm;
-
-  /* Update slip/motion/timestamp outputs.
-   * 更新打滑标志、运动状态与时间戳。 */
-  g_fusion_state.slip_flag = slip_flag;
-  g_fusion_state.motion_state = imu_state.motion_state;
-  g_fusion_state.update_tick = osKernelGetTickCount();
-
-  /* Unlock shared output state.
-   * 释放共享状态锁。 */
-  if (g_fusion_state_mutex != NULL)
+  if (tof_hold_active != 0U)
   {
-    (void)osMutexRelease(g_fusion_state_mutex);
+    fused_dx_mm = 0.0f;
+    fused_dy_mm = 0.0f;
+  }
+
+  s_fused_pos_x_mm += fused_dx_mm;
+  s_fused_pos_y_mm += fused_dy_mm;
+
+  ground_raw_mm = Fusion_App_ClampNonNegative((float)lidar_state.raw_distance_mm - FUSION_APP_HEIGHT_OFFSET_MM);
+  ground_filtered_mm = Fusion_App_ClampNonNegative(lidar_state.filtered_distance_mm - FUSION_APP_HEIGHT_OFFSET_MM);
+
+  if (fusionStateMutex != NULL)
+  {
+    (void)osMutexAcquire(fusionStateMutex, osWaitForever);
+  }
+
+  fusionState.yaw_deg = imu_state.yaw_deg;
+  fusionState.pitch_deg = imu_state.pitch_deg;
+  fusionState.roll_deg = imu_state.roll_deg;
+  fusionState.accel_world_x_mps2 = imu_state.accel_x_mps2;
+  fusionState.accel_world_y_mps2 = imu_state.accel_y_mps2;
+  fusionState.accel_world_z_mps2 = imu_state.accel_z_mps2;
+  fusionState.ground_distance_raw_mm = ground_raw_mm;
+  fusionState.ground_distance_mm = ground_filtered_mm;
+  fusionState.ground_valid = lidar_state.valid;
+  fusionState.ground_height_fused_mm = ground_filtered_mm;
+  fusionState.vertical_vel_mms = 0.0f;
+  fusionState.delta_height_mm = 0.0f;
+  fusionState.terrain_scale = 1.0f;
+  fusionState.delta_body_x_comp_mm = fused_dx_mm;
+  fusionState.delta_body_y_comp_mm = fused_dy_mm;
+  fusionState.vel_world_x_enc_mms = enc_vel_cmp_x_mms;
+  fusionState.vel_world_y_enc_mms = enc_vel_cmp_y_mms;
+  fusionState.vel_world_x_imu_mms = imu_vel_cmp_x_mms;
+  fusionState.vel_world_y_imu_mms = imu_vel_cmp_y_mms;
+  fusionState.vel_world_x_fused_mms = (fused_dx_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  fusionState.vel_world_y_fused_mms = (fused_dy_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  fusionState.vel_body_x_mms = fusionState.vel_world_x_fused_mms;
+  fusionState.vel_body_y_mms = fusionState.vel_world_y_fused_mms;
+  fusionState.pos_world_x_mm = s_fused_pos_x_mm;
+  fusionState.pos_world_y_mm = s_fused_pos_y_mm;
+  fusionState.vel_residual_mms = (vel_diff_x_mms >= vel_diff_y_mms) ? vel_diff_x_mms : vel_diff_y_mms;
+  fusionState.acc_residual_mms2 = 0.0f;
+  fusionState.slip_score = 0.0f;
+  fusionState.encoder_weight = (tof_hold_active != 0U) ? 0.0f : 1.0f;
+  fusionState.slip_flag = slip_flag;
+  fusionState.slip_x_active = slip_x_active;
+  fusionState.slip_y_active = slip_y_active;
+  fusionState.motion_state = IMU_APP_MOTION_STATIONARY;
+  if ((tof_hold_active == 0U) &&
+      ((Fusion_App_AbsF(fusionState.vel_body_x_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS) ||
+       (Fusion_App_AbsF(fusionState.vel_body_y_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS)))
+  {
+    fusionState.motion_state = IMU_APP_MOTION_MOVING;
+  }
+  fusionState.update_tick = osKernelGetTickCount();
+
+  if (fusionStateMutex != NULL)
+  {
+    (void)osMutexRelease(fusionStateMutex);
+  }
+}
+
+void Fusion_App_ResetPosition(void)
+{
+  Encode_App_ResetPosition();
+
+  if (fusionStateMutex != NULL)
+  {
+    (void)osMutexAcquire(fusionStateMutex, osWaitForever);
+  }
+
+  s_fused_pos_x_mm = 0.0f;
+  s_fused_pos_y_mm = 0.0f;
+  s_slip_x_latched = 0U;
+  s_slip_y_latched = 0U;
+  s_slip_x_confirm_cnt = 0U;
+  s_slip_y_confirm_cnt = 0U;
+  s_slip_x_release_cnt = 0U;
+  s_slip_y_release_cnt = 0U;
+  s_slip_enc_vx_lpf_mms = 0.0f;
+  s_slip_enc_vy_lpf_mms = 0.0f;
+  s_slip_imu_vx_lpf_mms = 0.0f;
+  s_slip_imu_vy_lpf_mms = 0.0f;
+  s_slip_enc_vx_base_mms = 0.0f;
+  s_slip_enc_vy_base_mms = 0.0f;
+  s_slip_imu_vx_base_mms = 0.0f;
+  s_slip_imu_vy_base_mms = 0.0f;
+  s_slip_enc_vx_base_mms = 0.0f;
+  s_slip_enc_vy_base_mms = 0.0f;
+  s_slip_imu_vx_base_mms = 0.0f;
+  s_slip_imu_vy_base_mms = 0.0f;
+  fusionState.pos_world_x_mm = 0.0f;
+  fusionState.pos_world_y_mm = 0.0f;
+  fusionState.vel_world_x_enc_mms = 0.0f;
+  fusionState.vel_world_y_enc_mms = 0.0f;
+  fusionState.vel_world_x_imu_mms = 0.0f;
+  fusionState.vel_world_y_imu_mms = 0.0f;
+  fusionState.vel_world_x_fused_mms = 0.0f;
+  fusionState.vel_world_y_fused_mms = 0.0f;
+  fusionState.vel_body_x_mms = 0.0f;
+  fusionState.vel_body_y_mms = 0.0f;
+  fusionState.delta_body_x_comp_mm = 0.0f;
+  fusionState.delta_body_y_comp_mm = 0.0f;
+  fusionState.vel_residual_mms = 0.0f;
+  fusionState.slip_flag = 0U;
+  fusionState.slip_x_active = 0U;
+  fusionState.slip_y_active = 0U;
+  fusionState.motion_state = IMU_APP_MOTION_STATIONARY;
+  fusionState.update_tick = osKernelGetTickCount();
+
+  if (fusionStateMutex != NULL)
+  {
+    (void)osMutexRelease(fusionStateMutex);
   }
 }
 
 void Fusion_App_GetState(fusion_app_state_t *out_state)
 {
-  /* Null-guard: caller must provide output buffer.
-   * 空指针保护：调用者必须提供输出缓冲区。 */
   if (out_state == NULL)
   {
     return;
   }
 
-  /* Lock before copy to keep snapshot consistency.
-   * 复制前加锁，保证快照一致性。 */
-  if (g_fusion_state_mutex != NULL)
+  if (fusionStateMutex != NULL)
   {
-    (void)osMutexAcquire(g_fusion_state_mutex, osWaitForever);
+    (void)osMutexAcquire(fusionStateMutex, osWaitForever);
   }
 
-  /* Copy entire state in one operation.
-   * 一次性复制全部状态。 */
-  (void)memcpy(out_state, (const void *)&g_fusion_state, sizeof(fusion_app_state_t));
+  (void)memcpy(out_state, (const void *)&fusionState, sizeof(fusion_app_state_t));
 
-  /* Unlock after copy.
-   * 复制完成后解锁。 */
-  if (g_fusion_state_mutex != NULL)
+  if (fusionStateMutex != NULL)
   {
-    (void)osMutexRelease(g_fusion_state_mutex);
+    (void)osMutexRelease(fusionStateMutex);
   }
 }
+
+
+
+
+
+
+
+
