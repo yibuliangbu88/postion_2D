@@ -49,8 +49,6 @@ type_04_407ve\freertos.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h
 type_04_407ve\freertos.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h
 type_04_407ve\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h
 type_04_407ve\freertos.o: ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h
-type_04_407ve\freertos.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\stdio.h
-type_04_407ve\freertos.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\string.h
 type_04_407ve\freertos.o: ../APP/message_app.h
 type_04_407ve\freertos.o: ../APP/IMU_app.h
 type_04_407ve\freertos.o: ../BSP/dm_imu.h
@@ -58,4 +56,3 @@ type_04_407ve\freertos.o: ../APP/encode_app.h
 type_04_407ve\freertos.o: ../APP/app_build_config.h
 type_04_407ve\freertos.o: ../APP/lidar_app.h
 type_04_407ve\freertos.o: ../APP/fusion_app.h
-type_04_407ve\freertos.o: ../BSP/AS5048.h

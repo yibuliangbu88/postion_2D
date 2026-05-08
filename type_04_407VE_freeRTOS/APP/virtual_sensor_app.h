@@ -1,13 +1,15 @@
 /**
  * @file virtual_sensor_app.h
- * @brief ????????????????? IMU/?????????
+ * @brief 虚拟传感器接口，给 IMU/编码器链路提供软件注入数据
  */
 #ifndef VIRTUAL_SENSOR_APP_H
 #define VIRTUAL_SENSOR_APP_H
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 #include "stdint.h"
+
 typedef struct
 {
   uint32_t tick_ms;
@@ -25,8 +27,10 @@ typedef struct
   int32_t encoder_total_cnt[2];
   uint8_t slip_flag;
 } virtual_sensor_snapshot_t;
+
 void VirtualSensor_App_Init(void);
 void VirtualSensor_App_GetSnapshot(virtual_sensor_snapshot_t *out_snapshot);
+
 #ifdef __cplusplus
 }
 #endif

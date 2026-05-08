@@ -72,6 +72,7 @@ typedef struct
 #define IMU_APP_TEMP_CTRL_DEFAULT_CDEG    (3500U)
 void IMU_App_Init(void);
 void IMU_App_TaskStep(void);
+void IMU_App_Task(void *argument);
 void IMU_App_RequestAll(void);
 void IMU_App_OnCanRx(const CAN_RxHeaderTypeDef *header, const uint8_t data[8]);
 void IMU_App_GetState(imu_app_state_t *out_state);

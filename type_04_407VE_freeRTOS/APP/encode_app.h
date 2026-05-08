@@ -26,6 +26,13 @@ extern "C" {
 #define ENCODE_APP_WHEEL_ANGLE_MAX_DEG  (120.0f)
 /* AS5048 ?????14bit ? 16384 ??? */
 #define ENCODE_APP_COUNTS_PER_REV       (16384.0f)
+#define ENCODE_APP_CAL_STATE_IDLE        (0U)
+#define ENCODE_APP_CAL_STATE_RUNNING     (1U)
+#define ENCODE_APP_CAL_STATE_DONE        (2U)
+#define ENCODE_APP_CAL_STATE_FAILED      (3U)
+#define ENCODE_APP_CAL_FAIL_NONE         (0U)
+#define ENCODE_APP_CAL_FAIL_NO_SENSOR    (1U)
+#define ENCODE_APP_CAL_FAIL_TIMEOUT      (2U)
 /**
  * @brief ???????????
  */
@@ -61,10 +68,35 @@ typedef struct
   /* ????????? */
   uint32_t static_unlock_count;
 } encode_app_state_t;
+
+typedef struct
+{
+  uint8_t active;
+  uint8_t use_enable;
+  uint8_t state;
+  uint8_t fail_reason;
+  uint8_t valid_mask;
+  uint8_t pending_mask;
+  uint8_t done_mask;
+  uint8_t reserved0;
+  uint32_t start_tick;
+  uint32_t sample_count_id1;
+  uint32_t sample_count_id2;
+  uint32_t covered_bins_id1;
+  uint32_t covered_bins_id2;
+  uint32_t accumulated_count_id1;
+  uint32_t accumulated_count_id2;
+  int16_t sin_corr_cnt_id1;
+  int16_t cos_corr_cnt_id1;
+  int16_t sin_corr_cnt_id2;
+  int16_t cos_corr_cnt_id2;
+} encode_app_calib_state_t;
 /* ?????????? */
 void Encode_App_Init(void);
 /* ???????? */
 void Encode_App_TaskStep(void);
+/* FreeRTOS ?????? */
+void Encode_App_Task(void *argument);
 /* ?????????? */
 void Encode_App_GetState(encode_app_state_t *out_state);
 /* ???? X/Y ??? */
@@ -73,6 +105,21 @@ void Encode_App_ResetPosition(void);
 void Encode_App_SetGeometry(float radius_id1_mm, float radius_id2_mm, float wheel_angle_deg);
 /* ???????????? */
 void Encode_App_GetGeometry(float *radius_id1_mm, float *radius_id2_mm, float *wheel_angle_deg);
+uint8_t Encode_App_StartCalibration(void);
+void Encode_App_ClearCalibration(void);
+void Encode_App_GetCalibrationState(encode_app_calib_state_t *out_state);
+void Encode_App_SetCalibrationUseEnable(uint8_t enable);
+uint8_t Encode_App_GetCalibrationUseEnable(void);
+void Encode_App_SetCalibrationCoeffs(uint8_t valid_mask,
+                                     int16_t sin_corr_cnt_id1,
+                                     int16_t cos_corr_cnt_id1,
+                                     int16_t sin_corr_cnt_id2,
+                                     int16_t cos_corr_cnt_id2);
+void Encode_App_GetCalibrationCoeffs(uint8_t *valid_mask,
+                                     int16_t *sin_corr_cnt_id1,
+                                     int16_t *cos_corr_cnt_id1,
+                                     int16_t *sin_corr_cnt_id2,
+                                     int16_t *cos_corr_cnt_id2);
 #ifdef __cplusplus
 }
 #endif

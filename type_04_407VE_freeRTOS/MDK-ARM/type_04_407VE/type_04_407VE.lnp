@@ -21,7 +21,7 @@
 "type_04_407ve\as5048.o"
 "type_04_407ve\dm_imu.o"
 "type_04_407ve\bsp_can.o"
-"type_04_407ve\tof050c.o"
+"type_04_407ve\vl53l0x_bsp.o"
 "type_04_407ve\bsp_flash.o"
 "type_04_407ve\system_stm32f4xx.o"
 "type_04_407ve\usb_device.o"

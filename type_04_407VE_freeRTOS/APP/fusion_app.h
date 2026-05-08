@@ -60,6 +60,7 @@ typedef struct
 
 void Fusion_App_Init(void);
 void Fusion_App_TaskStep(void);
+void Fusion_App_Task(void *argument);
 void Fusion_App_ResetPosition(void);
 void Fusion_App_GetState(fusion_app_state_t *out_state);
 

@@ -30,8 +30,14 @@ typedef struct
   uint16_t max_hold_height_mm;
 } lidar_app_state_t;
 
+extern volatile uint32_t g_lidar_task_create_ok;
+extern volatile uint32_t g_lidar_task_entry_cnt;
+extern volatile uint32_t g_lidar_task_heartbeat;
+extern volatile uint32_t g_lidar_task_last_tick;
+
 void Lidar_App_Init(void);
 void Lidar_App_TaskStep(void);
+void Lidar_App_Task(void *argument);
 void Lidar_App_GetState(lidar_app_state_t *out_state);
 void Lidar_App_SetMaxHoldHeightMm(uint16_t max_height_mm);
 uint16_t Lidar_App_GetMaxHoldHeightMm(void);

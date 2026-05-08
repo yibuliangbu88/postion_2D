@@ -1,6 +1,6 @@
 #include "lidar_app.h"
 
-#include "TOF050C.h"
+#include "VL53L0X_BSP.h"
 #include "cmsis_os.h"
 
 #include <string.h>
@@ -35,11 +35,6 @@ static void Lidar_App_Unlock(void)
   }
 }
 
-static uint8_t Lidar_App_IsDistanceValid(uint16_t mm)
-{
-  return ((mm >= LIDAR_APP_RANGE_MIN_MM) && (mm <= LIDAR_APP_RANGE_MAX_MM)) ? 1U : 0U;
-}
-
 static void Lidar_App_SetHoldState(uint8_t active)
 {
   Lidar_App_Lock();
@@ -49,7 +44,7 @@ static void Lidar_App_SetHoldState(uint8_t active)
   Lidar_App_Unlock();
 }
 
-static void Lidar_App_UpdateDiag(const tof050c_diag_t *diag)
+static void Lidar_App_UpdateDiag(const vl53l0x_bsp_diag_t *diag)
 {
   if (diag == NULL)
   {
@@ -96,20 +91,20 @@ static void Lidar_App_UpdateMeasure(uint16_t distance_mm, uint8_t valid, uint32_
 
 static void Lidar_App_ScanBus(uint32_t now_tick)
 {
-  tof050c_diag_t diag;
+  vl53l0x_bsp_diag_t diag;
 
-  TOF050C_ScanI2cBus(NULL, NULL, now_tick);
-  TOF050C_GetDiag(&diag);
+  VL53L0X_BSP_ScanI2cBus(NULL, NULL, now_tick);
+  VL53L0X_BSP_GetDiag(&diag);
   Lidar_App_UpdateDiag(&diag);
   g_last_scan_tick = now_tick;
 }
 
 static void Lidar_App_TryInit(uint32_t now_tick)
 {
-  tof050c_diag_t diag;
+  vl53l0x_bsp_diag_t diag;
 
-  (void)TOF050C_Init();
-  TOF050C_GetDiag(&diag);
+  (void)VL53L0X_BSP_Init();
+  VL53L0X_BSP_GetDiag(&diag);
   Lidar_App_UpdateDiag(&diag);
 
   if ((diag.init_ok == 0U) &&
@@ -143,7 +138,7 @@ void Lidar_App_TaskStep(void)
   uint16_t distance_mm = 0U;
   uint8_t driver_valid = 0U;
   uint8_t final_valid = 0U;
-  tof050c_diag_t diag;
+  vl53l0x_bsp_diag_t diag;
 
   if ((g_last_measure_tick != 0U) &&
       ((now_tick - g_last_measure_tick) < LIDAR_APP_MEASURE_INTERVAL_MS))
@@ -153,15 +148,15 @@ void Lidar_App_TaskStep(void)
 
   g_last_measure_tick = now_tick;
 
-  if (TOF050C_ReadDistanceMm(&distance_mm, &driver_valid) == 0U)
+  if (VL53L0X_BSP_ReadDistanceMm(&distance_mm, &driver_valid) == 0U)
   {
     g_fail_count++;
-    /* ToF ??????????????? */
+    /* ToF ģ���ڲ�˵�� */
     Lidar_App_UpdateMeasure(g_lidar_state.raw_distance_mm, 0U, now_tick);
 
     if (g_fail_count >= LIDAR_APP_REINIT_FAIL_LIMIT)
     {
-      TOF050C_IncRestartCount();
+      VL53L0X_BSP_IncRestartCount();
       g_fail_count = 0U;
       Lidar_App_TryInit(now_tick);
     }
@@ -170,13 +165,13 @@ void Lidar_App_TaskStep(void)
       Lidar_App_ScanBus(now_tick);
     }
 
-    TOF050C_GetDiag(&diag);
+    VL53L0X_BSP_GetDiag(&diag);
     Lidar_App_UpdateDiag(&diag);
     return;
   }
 
   g_fail_count = 0U;
-  /* ToF ??????????????? */
+  /* ToF ģ���ڲ�˵�� */
   final_valid = 1U;
 
   if ((final_valid != 0U) &&
@@ -185,7 +180,7 @@ void Lidar_App_TaskStep(void)
   {
     Lidar_App_UpdateMeasure(distance_mm, final_valid, now_tick);
     Lidar_App_SetHoldState(1U);
-    TOF050C_GetDiag(&diag);
+    VL53L0X_BSP_GetDiag(&diag);
     Lidar_App_UpdateDiag(&diag);
     return;
   }
@@ -199,7 +194,7 @@ void Lidar_App_TaskStep(void)
 
   Lidar_App_UpdateMeasure(distance_mm, final_valid, now_tick);
 
-  TOF050C_GetDiag(&diag);
+  VL53L0X_BSP_GetDiag(&diag);
   Lidar_App_UpdateDiag(&diag);
 }
 
@@ -251,5 +246,28 @@ uint16_t Lidar_App_GetMaxHoldHeightMm(void)
   return max_height_mm;
 }
 
+volatile uint32_t g_lidar_task_create_ok = 0U;
+volatile uint32_t g_lidar_task_entry_cnt = 0U;
+volatile uint32_t g_lidar_task_heartbeat = 0U;
+volatile uint32_t g_lidar_task_last_tick = 0U;
 
+void Lidar_App_Task(void *argument)
+{
+  uint32_t next_wake_tick;
 
+  (void)argument;
+  next_wake_tick = osKernelGetTickCount();
+  g_lidar_task_entry_cnt++;
+  g_lidar_task_last_tick = osKernelGetTickCount();
+  g_lidar_task_heartbeat++;
+  Lidar_App_Init();
+
+  for (;;)
+  {
+    g_lidar_task_heartbeat++;
+    g_lidar_task_last_tick = osKernelGetTickCount();
+    Lidar_App_TaskStep();
+    next_wake_tick += LIDAR_APP_TASK_PERIOD_MS;
+    (void)osDelayUntil(next_wake_tick);
+  }
+}

@@ -26,6 +26,10 @@
 #define FUSION_APP_IMU_STATIC_VEL_Y_MMS       (APP_FUSION_IMU_STATIC_VEL_Y_MMS)
 #define FUSION_APP_SLIP_ENC_LPF_ALPHA         (APP_FUSION_SLIP_ENC_VEL_LPF_ALPHA)
 #define FUSION_APP_SLIP_IMU_LPF_ALPHA         (APP_FUSION_SLIP_IMU_VEL_LPF_ALPHA)
+#define FUSION_APP_SLIP_BASELINE_LPF_ALPHA    (APP_FUSION_SLIP_BASELINE_LPF_ALPHA)
+#define FUSION_APP_SLIP_SCORE_FULL_SCALE_MMS  (APP_FUSION_SLIP_SCORE_FULL_SCALE_MMS)
+#define FUSION_APP_ENCODER_WEIGHT_NORMAL      (APP_FUSION_ENCODER_WEIGHT_NORMAL)
+#define FUSION_APP_ENCODER_WEIGHT_SLIP        (APP_FUSION_ENCODER_WEIGHT_SLIP)
 #define FUSION_APP_HEIGHT_OFFSET_MM           (APP_FUSION_HEIGHT_OFFSET_MM)
 
 static volatile fusion_app_state_t fusionState;
@@ -62,6 +66,21 @@ static float Fusion_App_ClampNonNegative(float value)
   return value;
 }
 
+static float Fusion_App_ClampF(float value, float min_value, float max_value)
+{
+  if (value < min_value)
+  {
+    return min_value;
+  }
+
+  if (value > max_value)
+  {
+    return max_value;
+  }
+
+  return value;
+}
+
 static float Fusion_App_LpfUpdate(float prev_value, float input_value, float alpha)
 {
   if (alpha <= 0.0f)
@@ -73,6 +92,24 @@ static float Fusion_App_LpfUpdate(float prev_value, float input_value, float alp
     return input_value;
   }
   return prev_value + alpha * (input_value - prev_value);
+}
+
+static void Fusion_App_ResetSlipDetector(void)
+{
+  s_slip_x_latched = 0U;
+  s_slip_y_latched = 0U;
+  s_slip_x_confirm_cnt = 0U;
+  s_slip_y_confirm_cnt = 0U;
+  s_slip_x_release_cnt = 0U;
+  s_slip_y_release_cnt = 0U;
+  s_slip_enc_vx_lpf_mms = 0.0f;
+  s_slip_enc_vy_lpf_mms = 0.0f;
+  s_slip_imu_vx_lpf_mms = 0.0f;
+  s_slip_imu_vy_lpf_mms = 0.0f;
+  s_slip_enc_vx_base_mms = 0.0f;
+  s_slip_enc_vy_base_mms = 0.0f;
+  s_slip_imu_vx_base_mms = 0.0f;
+  s_slip_imu_vy_base_mms = 0.0f;
 }
 
 void Fusion_App_Init(void)
@@ -90,24 +127,7 @@ void Fusion_App_Init(void)
   (void)memset((void *)&fusionState, 0, sizeof(fusionState));
   s_fused_pos_x_mm = 0.0f;
   s_fused_pos_y_mm = 0.0f;
-  s_slip_x_latched = 0U;
-  s_slip_y_latched = 0U;
-  s_slip_x_confirm_cnt = 0U;
-  s_slip_y_confirm_cnt = 0U;
-  s_slip_x_release_cnt = 0U;
-  s_slip_y_release_cnt = 0U;
-  s_slip_enc_vx_lpf_mms = 0.0f;
-  s_slip_enc_vy_lpf_mms = 0.0f;
-  s_slip_imu_vx_lpf_mms = 0.0f;
-  s_slip_imu_vy_lpf_mms = 0.0f;
-  s_slip_enc_vx_base_mms = 0.0f;
-  s_slip_enc_vy_base_mms = 0.0f;
-  s_slip_imu_vx_base_mms = 0.0f;
-  s_slip_imu_vy_base_mms = 0.0f;
-  s_slip_enc_vx_base_mms = 0.0f;
-  s_slip_enc_vy_base_mms = 0.0f;
-  s_slip_imu_vx_base_mms = 0.0f;
-  s_slip_imu_vy_base_mms = 0.0f;
+  Fusion_App_ResetSlipDetector();
 
   if (fusionStateMutex != NULL)
   {
@@ -138,7 +158,13 @@ void Fusion_App_TaskStep(void)
   float enc_vel_hp_y_mms;
   float imu_vel_hp_x_mms;
   float imu_vel_hp_y_mms;
+  float slip_score_x;
+  float slip_score_y;
+  float slip_score;
+  float encoder_weight;
   uint8_t tof_hold_active;
+  uint8_t clamp_x_active;
+  uint8_t clamp_y_active;
   uint8_t slip_x_suspect;
   uint8_t slip_y_suspect;
   uint8_t slip_x_active;
@@ -176,16 +202,16 @@ void Fusion_App_TaskStep(void)
 
   s_slip_enc_vx_base_mms = Fusion_App_LpfUpdate(s_slip_enc_vx_base_mms,
                                                 enc_vel_cmp_x_mms,
-                                                0.02f);
+                                                FUSION_APP_SLIP_BASELINE_LPF_ALPHA);
   s_slip_enc_vy_base_mms = Fusion_App_LpfUpdate(s_slip_enc_vy_base_mms,
                                                 enc_vel_cmp_y_mms,
-                                                0.02f);
+                                                FUSION_APP_SLIP_BASELINE_LPF_ALPHA);
   s_slip_imu_vx_base_mms = Fusion_App_LpfUpdate(s_slip_imu_vx_base_mms,
                                                 imu_vel_cmp_x_mms,
-                                                0.02f);
+                                                FUSION_APP_SLIP_BASELINE_LPF_ALPHA);
   s_slip_imu_vy_base_mms = Fusion_App_LpfUpdate(s_slip_imu_vy_base_mms,
                                                 imu_vel_cmp_y_mms,
-                                                0.02f);
+                                                FUSION_APP_SLIP_BASELINE_LPF_ALPHA);
 
   enc_vel_hp_x_mms = enc_vel_cmp_x_mms - s_slip_enc_vx_base_mms;
   enc_vel_hp_y_mms = enc_vel_cmp_y_mms - s_slip_enc_vy_base_mms;
@@ -198,6 +224,13 @@ void Fusion_App_TaskStep(void)
   vel_gap_y_mms = Fusion_App_AbsF(enc_vel_hp_y_mms) - Fusion_App_AbsF(imu_vel_hp_y_mms);
   vel_ratio_x = Fusion_App_ClampNonNegative(vel_gap_x_mms) / (Fusion_App_AbsF(enc_vel_hp_x_mms) + FUSION_APP_IMU_VEL_RATIO_EPS_MMS);
   vel_ratio_y = Fusion_App_ClampNonNegative(vel_gap_y_mms) / (Fusion_App_AbsF(enc_vel_hp_y_mms) + FUSION_APP_IMU_VEL_RATIO_EPS_MMS);
+  slip_score_x = Fusion_App_ClampF(Fusion_App_ClampNonNegative(vel_gap_x_mms) / FUSION_APP_SLIP_SCORE_FULL_SCALE_MMS,
+                                   0.0f,
+                                   1.0f);
+  slip_score_y = Fusion_App_ClampF(Fusion_App_ClampNonNegative(vel_gap_y_mms) / FUSION_APP_SLIP_SCORE_FULL_SCALE_MMS,
+                                   0.0f,
+                                   1.0f);
+  slip_score = (slip_score_x >= slip_score_y) ? slip_score_x : slip_score_y;
 
   slip_x_suspect = 0U;
   slip_y_suspect = 0U;
@@ -314,12 +347,30 @@ void Fusion_App_TaskStep(void)
                         (slip_x_active != 0U) ||
                         (slip_y_active != 0U));
 
+  encoder_weight = FUSION_APP_ENCODER_WEIGHT_NORMAL;
+  if (slip_flag != 0U)
+  {
+    encoder_weight = FUSION_APP_ENCODER_WEIGHT_SLIP;
+  }
+  if (tof_hold_active != 0U)
+  {
+    encoder_weight = 0.0f;
+  }
+
+  clamp_x_active = (uint8_t)((tof_hold_active != 0U) ||
+                             (slip_x_active != 0U));
+  clamp_y_active = (uint8_t)((tof_hold_active != 0U) ||
+                             (slip_y_active != 0U));
+
   fused_dx_mm = enc_state.delta_body_x_mm;
   fused_dy_mm = enc_state.delta_body_y_mm;
 
-  if (tof_hold_active != 0U)
+  if (clamp_x_active != 0U)
   {
     fused_dx_mm = 0.0f;
+  }
+  if (clamp_y_active != 0U)
+  {
     fused_dy_mm = 0.0f;
   }
 
@@ -361,15 +412,19 @@ void Fusion_App_TaskStep(void)
   fusionState.pos_world_y_mm = s_fused_pos_y_mm;
   fusionState.vel_residual_mms = (vel_diff_x_mms >= vel_diff_y_mms) ? vel_diff_x_mms : vel_diff_y_mms;
   fusionState.acc_residual_mms2 = 0.0f;
-  fusionState.slip_score = 0.0f;
-  fusionState.encoder_weight = (tof_hold_active != 0U) ? 0.0f : 1.0f;
+  fusionState.slip_score = slip_score;
+  fusionState.encoder_weight = encoder_weight;
   fusionState.slip_flag = slip_flag;
   fusionState.slip_x_active = slip_x_active;
   fusionState.slip_y_active = slip_y_active;
   fusionState.motion_state = IMU_APP_MOTION_STATIONARY;
-  if ((tof_hold_active == 0U) &&
-      ((Fusion_App_AbsF(fusionState.vel_body_x_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS) ||
-       (Fusion_App_AbsF(fusionState.vel_body_y_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS)))
+  if (slip_flag != 0U)
+  {
+    fusionState.motion_state = IMU_APP_MOTION_SLIP;
+  }
+  else if ((tof_hold_active == 0U) &&
+           ((Fusion_App_AbsF(fusionState.vel_body_x_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS) ||
+            (Fusion_App_AbsF(fusionState.vel_body_y_mms) >= FUSION_APP_MOVE_SPEED_TH_MMS)))
   {
     fusionState.motion_state = IMU_APP_MOTION_MOVING;
   }
@@ -392,24 +447,7 @@ void Fusion_App_ResetPosition(void)
 
   s_fused_pos_x_mm = 0.0f;
   s_fused_pos_y_mm = 0.0f;
-  s_slip_x_latched = 0U;
-  s_slip_y_latched = 0U;
-  s_slip_x_confirm_cnt = 0U;
-  s_slip_y_confirm_cnt = 0U;
-  s_slip_x_release_cnt = 0U;
-  s_slip_y_release_cnt = 0U;
-  s_slip_enc_vx_lpf_mms = 0.0f;
-  s_slip_enc_vy_lpf_mms = 0.0f;
-  s_slip_imu_vx_lpf_mms = 0.0f;
-  s_slip_imu_vy_lpf_mms = 0.0f;
-  s_slip_enc_vx_base_mms = 0.0f;
-  s_slip_enc_vy_base_mms = 0.0f;
-  s_slip_imu_vx_base_mms = 0.0f;
-  s_slip_imu_vy_base_mms = 0.0f;
-  s_slip_enc_vx_base_mms = 0.0f;
-  s_slip_enc_vy_base_mms = 0.0f;
-  s_slip_imu_vx_base_mms = 0.0f;
-  s_slip_imu_vy_base_mms = 0.0f;
+  Fusion_App_ResetSlipDetector();
   fusionState.pos_world_x_mm = 0.0f;
   fusionState.pos_world_y_mm = 0.0f;
   fusionState.vel_world_x_enc_mms = 0.0f;
@@ -423,6 +461,8 @@ void Fusion_App_ResetPosition(void)
   fusionState.delta_body_x_comp_mm = 0.0f;
   fusionState.delta_body_y_comp_mm = 0.0f;
   fusionState.vel_residual_mms = 0.0f;
+  fusionState.slip_score = 0.0f;
+  fusionState.encoder_weight = FUSION_APP_ENCODER_WEIGHT_NORMAL;
   fusionState.slip_flag = 0U;
   fusionState.slip_x_active = 0U;
   fusionState.slip_y_active = 0U;
@@ -455,10 +495,18 @@ void Fusion_App_GetState(fusion_app_state_t *out_state)
   }
 }
 
+void Fusion_App_Task(void *argument)
+{
+  uint32_t next_wake_tick;
 
+  (void)argument;
+  next_wake_tick = osKernelGetTickCount();
+  Fusion_App_Init();
 
-
-
-
-
-
+  for (;;)
+  {
+    Fusion_App_TaskStep();
+    next_wake_tick += FUSION_APP_TASK_PERIOD_MS;
+    (void)osDelayUntil(next_wake_tick);
+  }
+}

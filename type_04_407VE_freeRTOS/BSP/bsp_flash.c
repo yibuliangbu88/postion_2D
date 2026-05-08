@@ -3,7 +3,7 @@
 
 /*
  * Sector map for STM32F407VE (512 KB Flash, Sector 0~7).
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  */
 typedef struct
 {
@@ -29,13 +29,13 @@ static const BSP_FlashSectorMap_t kFlashSectorMap[] =
 
 /*
  * Convert address to sector id.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  *
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  * - Valid sector id (FLASH_SECTOR_x) on success.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  * - 0xFFFFFFFF on failure.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  */
 static uint32_t BSP_FLASH_GetSectorByAddr(uint32_t addr)
 {
@@ -54,10 +54,10 @@ static uint32_t BSP_FLASH_GetSectorByAddr(uint32_t addr)
 
 /*
  * Check if programming would require 0->1 bit transition.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  *
  * Flash programming allows only 1->0 transitions.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  */
 static uint8_t BSP_FLASH_HasForbiddenBitTransition(uint32_t old_data, uint32_t new_data)
 {
@@ -66,10 +66,10 @@ static uint8_t BSP_FLASH_HasForbiddenBitTransition(uint32_t old_data, uint32_t n
 
 /*
  * Check whether [addr, addr + len - 1] is fully inside valid Flash space.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  *
  * This helper avoids integer overflow by converting to "distance-to-end" check.
-  * ?? Flash ???????????????
+  * 片上 Flash 访问内部说明
  */
 static uint8_t BSP_FLASH_IsRangeValid(uint32_t addr, uint32_t len)
 {
@@ -201,7 +201,7 @@ HAL_StatusTypeDef BSP_FLASH_WriteBytes(uint32_t addr, const uint8_t *buf, uint32
 
   /*
    * Support zero-length write as success for easier upper-layer logic.
-    * ?? Flash ???????????????
+    * 片上 Flash 访问内部说明
    */
   if (len == 0U)
   {
@@ -238,7 +238,7 @@ HAL_StatusTypeDef BSP_FLASH_WriteBytes(uint32_t addr, const uint8_t *buf, uint32
 
     /*
      * Merge user bytes into the target 32-bit word.
-      * ?? Flash ???????????????
+      * 片上 Flash 访问内部说明
      */
     for (i = 0U; i < BSP_FLASH_WORD_SIZE; i++)
     {

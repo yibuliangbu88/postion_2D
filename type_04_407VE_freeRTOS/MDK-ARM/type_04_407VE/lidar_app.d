@@ -1,7 +1,7 @@
 type_04_407ve\lidar_app.o: ..\APP\lidar_app.c
 type_04_407ve\lidar_app.o: ..\APP\lidar_app.h
 type_04_407ve\lidar_app.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\stdint.h
-type_04_407ve\lidar_app.o: ../BSP/TOF050C.h
+type_04_407ve\lidar_app.o: ../BSP/VL53L0X_BSP.h
 type_04_407ve\lidar_app.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h
 type_04_407ve\lidar_app.o: ../Core/Inc/stm32f4xx_hal_conf.h
 type_04_407ve\lidar_app.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h

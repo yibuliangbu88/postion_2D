@@ -2,7 +2,7 @@ Dependencies for Project 'type_04_407VE', Target 'type_04_407VE': (DO NOT MODIFY
 CompilerVersion: 5060960::V5.06 update 7 (build 960)::.\ARMCC
 F (startup_stm32f407xx.s)(0x69CE4F15)(--cpu Cortex-M4.fp.sp -g --apcs=interwork --pd "__MICROLIB SETA 1" -I ../Core/Inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include--pd "__UVISION_VERSION SETA 543" --pd "STM32F407xx SETA 1" --pd "_RTE_ SETA 1"--list startup_stm32f407xx.lst --xref -o type_04_407ve\startup_stm32f407xx.o --depend type_04_407ve\startup_stm32f407xx.d)
 F (..\Drivers\CMSIS\Lib\ARM\arm_cortexM4lf_math.lib)(0x6971B9DD)()
-F (../Core/Src/main.c)(0x69D5F6FF)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\main.o --omf_browse type_04_407ve\main.crf --depend type_04_407ve\main.d)
+F (../Core/Src/main.c)(0x69DDD3AE)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\main.o --omf_browse type_04_407ve\main.crf --depend type_04_407ve\main.d)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -43,7 +43,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -65,7 +65,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdio.h)(0x60252374)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
 I (../Core/Inc/gpio.h)(0x69CE4F12)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
+I (../BSP/dm_imu.h)(0x69E3453C)
 I (../Drivers/CMSIS/DSP/Include/arm_math.h)(0x69CE4F13)
 I (../Drivers/CMSIS/DSP/Include/arm_math_types.h)(0x69CE4F13)
 I (C:\Users\X15\keil\ARM\ARMCC\include\math.h)(0x60252378)
@@ -91,11 +91,11 @@ I (../Drivers/CMSIS/DSP/Include/dsp/filtering_functions.h)(0x69CE4F13)
 I (../Drivers/CMSIS/DSP/Include/dsp/quaternion_math_functions.h)(0x69CE4F13)
 I (../MDK-ARM/IM_TEST.h)(0x69CE4F15)
 I (../MDK-ARM/rtwtypes.h)(0x69CE4F15)
-I (../BSP/AS5048.h)(0x69D5F778)
-I (../APP/app_build_config.h)(0x69D7BF91)
-I (../BSP/bsp_can.h)(0x69D5F778)
-I (../BSP/TOF050C.h)(0x69D5FFDA)
-I (../APP/message_app.h)(0x69D5ECD6)
+I (../BSP/AS5048.h)(0x69DB2BE4)
+I (../APP/app_build_config.h)(0x69E5B106)
+I (../BSP/bsp_can.h)(0x69DB2BE4)
+I (../BSP/VL53L0X_BSP.h)(0x69DDECD4)
+I (../APP/message_app.h)(0x69FD8E75)
 F (../Core/Src/gpio.c)(0x69CE4F12)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\gpio.o --omf_browse type_04_407ve\gpio.crf --depend type_04_407ve\gpio.d)
 I (../Core/Inc/gpio.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
@@ -136,11 +136,11 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-F (../Core/Src/freertos.c)(0x69D7B463)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\freertos.o --omf_browse type_04_407ve\freertos.crf --depend type_04_407ve\freertos.d)
+F (../Core/Src/freertos.c)(0x69FD8EE8)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\freertos.o --omf_browse type_04_407ve\freertos.crf --depend type_04_407ve\freertos.d)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -186,16 +186,13 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
-I (C:\Users\X15\keil\ARM\ARMCC\include\stdio.h)(0x60252374)
-I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-I (../APP/message_app.h)(0x69D5ECD6)
-I (../APP/IMU_app.h)(0x69D5F778)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
-I (../APP/encode_app.h)(0x69D60139)
-I (../APP/app_build_config.h)(0x69D7BF91)
-I (../APP/lidar_app.h)(0x69D5ECD6)
-I (../APP/fusion_app.h)(0x69D5ECD6)
-I (../BSP/AS5048.h)(0x69D5F778)
+I (../APP/message_app.h)(0x69FD8E75)
+I (../APP/IMU_app.h)(0x69E5C626)
+I (../BSP/dm_imu.h)(0x69E3453C)
+I (../APP/encode_app.h)(0x69ED8310)
+I (../APP/app_build_config.h)(0x69E5B106)
+I (../APP/lidar_app.h)(0x69E5CD80)
+I (../APP/fusion_app.h)(0x69E5C63A)
 F (../Core/Src/can.c)(0x69CE4F12)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\can.o --omf_browse type_04_407ve\can.crf --depend type_04_407ve\can.d)
 I (../Core/Inc/can.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
@@ -276,7 +273,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-F (../Core/Src/i2c.c)(0x69D5FCE9)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\i2c.o --omf_browse type_04_407ve\i2c.crf --depend type_04_407ve\i2c.d)
+F (../Core/Src/i2c.c)(0x69E5BE9C)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\i2c.o --omf_browse type_04_407ve\i2c.crf --depend type_04_407ve\i2c.d)
 I (../Core/Inc/i2c.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
@@ -316,7 +313,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../APP/app_build_config.h)(0x69D7BF91)
+I (../APP/app_build_config.h)(0x69E5B106)
 F (../Core/Src/spi.c)(0x69CE4F12)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\spi.o --omf_browse type_04_407ve\spi.crf --depend type_04_407ve\spi.d)
 I (../Core/Inc/spi.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
@@ -437,7 +434,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-F (../Core/Src/stm32f4xx_it.c)(0x69CF6DE8)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\stm32f4xx_it.o --omf_browse type_04_407ve\stm32f4xx_it.crf --depend type_04_407ve\stm32f4xx_it.d)
+F (../Core/Src/stm32f4xx_it.c)(0x69E5BEAD)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\stm32f4xx_it.o --omf_browse type_04_407ve\stm32f4xx_it.crf --depend type_04_407ve\stm32f4xx_it.d)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -476,8 +473,8 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../Core/Inc/stm32f4xx_it.h)(0x69CE4F12)
-I (../BSP/bsp_can.h)(0x69D5F778)
+I (../Core/Inc/stm32f4xx_it.h)(0x69E5BEA2)
+I (../BSP/bsp_can.h)(0x69DB2BE4)
 I (../Core/Inc/can.h)(0x69CE4F12)
 F (../Core/Src/stm32f4xx_hal_msp.c)(0x69CE4F12)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\stm32f4xx_hal_msp.o --omf_browse type_04_407ve\stm32f4xx_hal_msp.crf --depend type_04_407ve\stm32f4xx_hal_msp.d)
 I (../Core/Inc/main.h)(0x69CE4F12)
@@ -556,8 +553,8 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-F (..\APP\message_app.c)(0x69D60914)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\message_app.o --omf_browse type_04_407ve\message_app.crf --depend type_04_407ve\message_app.d)
-I (..\APP\message_app.h)(0x69D5ECD6)
+F (..\APP\message_app.c)(0x69FD982E)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\message_app.o --omf_browse type_04_407ve\message_app.crf --depend type_04_407ve\message_app.d)
+I (..\APP\message_app.h)(0x69FD8E75)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -597,7 +594,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -609,7 +606,7 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4
 I (../Core/Inc/can.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Core/Inc/usart.h)(0x69CE4F12)
-I (../BSP/bsp_can.h)(0x69D5F778)
+I (../BSP/bsp_can.h)(0x69DB2BE4)
 I (../USB_DEVICE/App/usbd_cdc_if.h)(0x69CE4F15)
 I (../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc/usbd_cdc.h)(0x69CE4F15)
 I (../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_ioreq.h)(0x69CE4F15)
@@ -620,17 +617,19 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
 I (../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_core.h)(0x69CE4F15)
 I (../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_ctlreq.h)(0x69CE4F15)
-I (..\APP\IMU_app.h)(0x69D5F778)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
-I (..\APP\fusion_app.h)(0x69D5ECD6)
-I (..\APP\encode_app.h)(0x69D60139)
-I (..\APP\app_build_config.h)(0x69D7BF91)
-I (..\APP\lidar_app.h)(0x69D5ECD6)
-I (../BSP/bsp_flash.h)(0x69D5F778)
-F (..\APP\lidar_app.c)(0x69D5FE81)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\lidar_app.o --omf_browse type_04_407ve\lidar_app.crf --depend type_04_407ve\lidar_app.d)
-I (..\APP\lidar_app.h)(0x69D5ECD6)
+I (..\APP\IMU_app.h)(0x69E5C626)
+I (../BSP/dm_imu.h)(0x69E3453C)
+I (..\APP\fusion_app.h)(0x69E5C63A)
+I (..\APP\encode_app.h)(0x69ED8310)
+I (..\APP\app_build_config.h)(0x69E5B106)
+I (..\APP\lidar_app.h)(0x69E5CD80)
+I (../BSP/bsp_flash.h)(0x69DB2BE4)
+I (../BSP/AS5048.h)(0x69DB2BE4)
+I (C:\Users\X15\keil\ARM\ARMCC\include\math.h)(0x60252378)
+F (..\APP\lidar_app.c)(0x69E5CDD0)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\lidar_app.o --omf_browse type_04_407ve\lidar_app.crf --depend type_04_407ve\lidar_app.d)
+I (..\APP\lidar_app.h)(0x69E5CD80)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../BSP/TOF050C.h)(0x69D5FFDA)
+I (../BSP/VL53L0X_BSP.h)(0x69DDECD4)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h)(0x69CE4F15)
@@ -667,10 +666,10 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../APP/app_build_config.h)(0x69D7BF91)
+I (../APP/app_build_config.h)(0x69E5B106)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -680,8 +679,8 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/task.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\APP\IMU_app.c)(0x69D7B715)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\imu_app.o --omf_browse type_04_407ve\imu_app.crf --depend type_04_407ve\imu_app.d)
-I (..\APP\IMU_app.h)(0x69D5F778)
+F (..\APP\IMU_app.c)(0x69E5C747)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\imu_app.o --omf_browse type_04_407ve\imu_app.crf --depend type_04_407ve\imu_app.d)
+I (..\APP\IMU_app.h)(0x69E5C626)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -719,17 +718,17 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
-I (..\APP\app_build_config.h)(0x69D7BF91)
-I (..\APP\virtual_sensor_app.h)(0x69D5F778)
-I (../BSP/bsp_can.h)(0x69D5F778)
+I (../BSP/dm_imu.h)(0x69E3453C)
+I (..\APP\app_build_config.h)(0x69E5B106)
+I (..\APP\virtual_sensor_app.h)(0x69E3453C)
+I (../BSP/bsp_can.h)(0x69DB2BE4)
 I (../Core/Inc/can.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
-I (..\APP\encode_app.h)(0x69D60139)
-I (..\APP\message_app.h)(0x69D5ECD6)
+I (..\APP\encode_app.h)(0x69ED8310)
+I (..\APP\message_app.h)(0x69FD8E75)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -740,11 +739,11 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\math.h)(0x60252378)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\APP\encode_app.c)(0x69D5F204)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\encode_app.o --omf_browse type_04_407ve\encode_app.crf --depend type_04_407ve\encode_app.d)
-I (..\APP\encode_app.h)(0x69D60139)
+F (..\APP\encode_app.c)(0x69ED8367)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\encode_app.o --omf_browse type_04_407ve\encode_app.crf --depend type_04_407ve\encode_app.d)
+I (..\APP\encode_app.h)(0x69ED8310)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (..\APP\app_build_config.h)(0x69D7BF91)
-I (../BSP/AS5048.h)(0x69D5F778)
+I (..\APP\app_build_config.h)(0x69E5B106)
+I (../BSP/AS5048.h)(0x69DB2BE4)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -782,11 +781,11 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (..\APP\virtual_sensor_app.h)(0x69D5F778)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
+I (..\APP\virtual_sensor_app.h)(0x69E3453C)
+I (../BSP/dm_imu.h)(0x69E3453C)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -797,10 +796,10 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\math.h)(0x60252378)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\APP\fusion_app.c)(0x69D7C2C0)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\fusion_app.o --omf_browse type_04_407ve\fusion_app.crf --depend type_04_407ve\fusion_app.d)
-I (..\APP\fusion_app.h)(0x69D5ECD6)
+F (..\APP\fusion_app.c)(0x69FD981C)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\fusion_app.o --omf_browse type_04_407ve\fusion_app.crf --depend type_04_407ve\fusion_app.d)
+I (..\APP\fusion_app.h)(0x69E5C63A)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (..\APP\IMU_app.h)(0x69D5F778)
+I (..\APP\IMU_app.h)(0x69E5C626)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h)(0x69CE4F15)
@@ -837,13 +836,13 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../BSP/dm_imu.h)(0x69D5ECD6)
-I (..\APP\app_build_config.h)(0x69D7BF91)
-I (..\APP\encode_app.h)(0x69D60139)
-I (..\APP\lidar_app.h)(0x69D5ECD6)
+I (../BSP/dm_imu.h)(0x69E3453C)
+I (..\APP\app_build_config.h)(0x69E5B106)
+I (..\APP\encode_app.h)(0x69ED8310)
+I (..\APP\lidar_app.h)(0x69E5CD80)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -854,8 +853,8 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\math.h)(0x60252378)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\BSP\AS5048.c)(0x69D5F204)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\as5048.o --omf_browse type_04_407ve\as5048.crf --depend type_04_407ve\as5048.d)
-I (..\BSP\AS5048.h)(0x69D5F778)
+F (..\BSP\AS5048.c)(0x69DB576A)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\as5048.o --omf_browse type_04_407ve\as5048.crf --depend type_04_407ve\as5048.d)
+I (..\BSP\AS5048.h)(0x69DB2BE4)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
@@ -894,11 +893,11 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../APP/app_build_config.h)(0x69D7BF91)
+I (../APP/app_build_config.h)(0x69E5B106)
 I (../Core/Inc/spi.h)(0x69CE4F12)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\BSP\dm_imu.c)(0x69D5F204)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\dm_imu.o --omf_browse type_04_407ve\dm_imu.crf --depend type_04_407ve\dm_imu.d)
-I (..\BSP\dm_imu.h)(0x69D5ECD6)
+F (..\BSP\dm_imu.c)(0x69DB5711)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\dm_imu.o --omf_browse type_04_407ve\dm_imu.crf --depend type_04_407ve\dm_imu.d)
+I (..\BSP\dm_imu.h)(0x69E3453C)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h)(0x69CE4F15)
@@ -938,7 +937,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -948,8 +947,8 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/task.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-F (..\BSP\bsp_can.c)(0x69D5ECD6)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\bsp_can.o --omf_browse type_04_407ve\bsp_can.crf --depend type_04_407ve\bsp_can.d)
-I (..\BSP\bsp_can.h)(0x69D5F778)
+F (..\BSP\bsp_can.c)(0x69DB2BE4)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\bsp_can.o --omf_browse type_04_407ve\bsp_can.crf --depend type_04_407ve\bsp_can.d)
+I (..\BSP\bsp_can.h)(0x69DB2BE4)
 I (../Core/Inc/can.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
@@ -989,8 +988,8 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-F (..\BSP\TOF050C.c)(0x69D5FFEF)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\tof050c.o --omf_browse type_04_407ve\tof050c.crf --depend type_04_407ve\tof050c.d)
-I (..\BSP\TOF050C.h)(0x69D5FFDA)
+F (..\BSP\VL53L0X_BSP.c)(0x69E5BE95)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\vl53l0x_bsp.o --omf_browse type_04_407ve\vl53l0x_bsp.crf --depend type_04_407ve\vl53l0x_bsp.d)
+I (..\BSP\VL53L0X_BSP.h)(0x69DDECD4)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h)(0x69CE4F15)
@@ -1028,12 +1027,12 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
-I (../APP/app_build_config.h)(0x69D7BF91)
+I (../APP/app_build_config.h)(0x69E5B106)
 I (../Core/Inc/i2c.h)(0x69CE4F12)
 I (../Core/Inc/main.h)(0x69CE4F12)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -1042,29 +1041,29 @@ I (../Middlewares/Third_Party/FreeRTOS/Source/include/mpu_wrappers.h)(0x69CE4F15
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/task.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/list.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h)(0x69CE4F15)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_api.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_api_strings.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_def.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_device.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_types.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_platform.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_i2c.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/inc/vl53l0x_platform_log.h)(0x69D5ECD6)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_api.h)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_api_strings.h)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_def.h)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_device.h)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_types.h)(0x69DB2BE4)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_platform.h)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_i2c.h)(0x69DB2BE4)
+I (..\BSP\VL53L0X/core/inc/vl53l0x_platform_log.h)(0x69DB2BE4)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdio.h)(0x60252374)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
-I (..\BSP\VL53L0X/core/inc/vl53l0x.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/src/vl53l0x_api.c)(0x69D5ECD6)
-I (..\BSP\VL53L0X\core\inc\vl53l0x_tuning.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X\core\inc\vl53l0x_interrupt_threshold_settings.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X\core\inc\vl53l0x_api_core.h)(0x69D5ECD6)
-I (..\BSP\VL53L0X\core\inc\vl53l0x_api_calibration.h)(0x69D5ECD6)
+I (..\BSP\VL53L0X/core/inc/vl53l0x.h)(0x69DB2BE4)
+I (..\BSP\VL53L0X/core/src/vl53l0x_api.c)(0x69DB06DE)
+I (..\BSP\VL53L0X\core\inc\vl53l0x_tuning.h)(0x69DB06DE)
+I (..\BSP\VL53L0X\core\inc\vl53l0x_interrupt_threshold_settings.h)(0x69DB06DE)
+I (..\BSP\VL53L0X\core\inc\vl53l0x_api_core.h)(0x69DB06DE)
+I (..\BSP\VL53L0X\core\inc\vl53l0x_api_calibration.h)(0x69DB06DE)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
-I (..\BSP\VL53L0X/core/src/vl53l0x_api_calibration.c)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/src/vl53l0x_api_core.c)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/src/vl53l0x_api_ranging.c)(0x69D5ECD6)
-I (..\BSP\VL53L0X/core/src/vl53l0x_api_strings.c)(0x69D5ECD6)
-F (..\BSP\bsp_flash.c)(0x69D5F204)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\bsp_flash.o --omf_browse type_04_407ve\bsp_flash.crf --depend type_04_407ve\bsp_flash.d)
-I (..\BSP\bsp_flash.h)(0x69D5F778)
+I (..\BSP\VL53L0X/core/src/vl53l0x_api_calibration.c)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/src/vl53l0x_api_core.c)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/src/vl53l0x_api_ranging.c)(0x69DB06DE)
+I (..\BSP\VL53L0X/core/src/vl53l0x_api_strings.c)(0x69DB06DE)
+F (..\BSP\bsp_flash.c)(0x69DB5508)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\bsp_flash.o --omf_browse type_04_407ve\bsp_flash.crf --depend type_04_407ve\bsp_flash.d)
+I (..\BSP\bsp_flash.h)(0x69DB2BE4)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h)(0x69CE4F15)
 I (../Core/Inc/stm32f4xx_hal_conf.h)(0x69CF626F)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h)(0x69CE4F15)
@@ -1289,7 +1288,7 @@ I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h)(0x69CE4F15)
 I (../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h)(0x69CE4F15)
 I (../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_core.h)(0x69CE4F15)
 I (../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_ctlreq.h)(0x69CE4F15)
-I (../APP/message_app.h)(0x69D5ECD6)
+I (../APP/message_app.h)(0x69FD8E75)
 F (../USB_DEVICE/Target/usbd_conf.c)(0x69CF6D56)(--c99 -c --cpu Cortex-M4.fp.sp -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ../Core/Inc -I ../MDK-ARM -I ../Drivers/CMSIS/DSP/Include -I ../USB_DEVICE/App -I ../USB_DEVICE/Target -I C:/Users/X15/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-ALGOBUILD/1.3.0/Middlewares/Third_Party/ARM/DSP/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc -I ../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy -I ../Middlewares/Third_Party/FreeRTOS/Source/include -I ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2 -I ../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F -I ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc -I ../Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc -I ../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I ../Drivers/CMSIS/Include -I ../Middlewares/ST/ARM/DSP/Inc -I ../APP -I ../BSP -I ..\BSP\VL53L0X\core\inc-I.\RTE\_type_04_407VE-IC:\Users\X15\keil\pack\ARM\CMSIS\6.3.0\CMSIS\Core\Include-IC:\Users\X15\keil\pack\Keil\STM32F4xx_DFP\2.17.1\Drivers\CMSIS\Device\ST\STM32F4xx\Include-D__UVISION_VERSION="543" -DSTM32F407xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -D__CC_ARM -D__TARGET_FPU_VFP-o type_04_407ve\usbd_conf.o --omf_browse type_04_407ve\usbd_conf.crf --depend type_04_407ve\usbd_conf.d)
 I (../Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h)(0x69CE4F13)
 I (../Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f407xx.h)(0x69CE4F12)
@@ -2216,7 +2215,7 @@ F (../Middlewares/Third_Party/FreeRTOS/Source/croutine.c)(0x69CE4F15)(--c99 -c -
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2230,7 +2229,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2245,7 +2244,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2258,7 +2257,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2272,7 +2271,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2287,7 +2286,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\string.h)(0x6025237E)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2302,7 +2301,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2320,7 +2319,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (../Drivers/CMSIS/Include/cmsis_compiler.h)(0x69CE4F14)
 I (../Drivers/CMSIS/Include/cmsis_armcc.h)(0x69CE4F14)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2372,7 +2371,7 @@ I (C:\Users\X15\keil\ARM\ARMCC\include\stdlib.h)(0x60252374)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)
@@ -2384,7 +2383,7 @@ F (../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F/port.c)(0x6
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h)(0x69CE4F15)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stddef.h)(0x6025237E)
 I (C:\Users\X15\keil\ARM\ARMCC\include\stdint.h)(0x6025237E)
-I (../Core/Inc/FreeRTOSConfig.h)(0x69D51E15)
+I (../Core/Inc/FreeRTOSConfig.h)(0x69FD8E74)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/portable.h)(0x69CE4F15)
 I (../Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h)(0x69CE4F15)

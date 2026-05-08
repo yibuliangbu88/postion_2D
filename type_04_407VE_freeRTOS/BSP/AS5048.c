@@ -50,10 +50,7 @@ static void AS5048_ResetDiag(uint8_t index)
   (void)memset((void *)&as5048Diag[index], 0, sizeof(as5048Diag[index]));
 }
 
-/*
-  * AS5048 ?????????????
-  * AS5048 ?????????????
- */
+/* 为待发送的 16bit SPI 帧补齐偶校验位。 */
 static uint16_t AS5048_ApplyEvenParity(uint16_t frame_without_parity)
 {
   uint16_t value;
@@ -76,10 +73,7 @@ static uint16_t AS5048_ApplyEvenParity(uint16_t frame_without_parity)
   return (uint16_t)(frame_without_parity & 0x7FFFU);
 }
 
-/*
-  * AS5048 ?????????????
-  * AS5048 ?????????????
- */
+/* 校验回读数据帧的偶校验是否正确。 */
 static uint8_t AS5048_IsEvenParityWord(uint16_t frame_word)
 {
   uint16_t value;
@@ -97,12 +91,7 @@ static uint8_t AS5048_IsEvenParityWord(uint16_t frame_word)
   return (parity == 0U) ? 1U : 0U;
 }
 
-/*
-  * AS5048 ?????????????
-  * AS5048 ?????????????
-  * AS5048 ?????????????
-  * AS5048 ?????????????
- */
+/* 组装一次 AS5048 寄存器读命令，并自动补上读标志和校验位。 */
 static uint16_t AS5048_PrepareReadFrame(uint16_t registerAddress)
 {
   uint16_t frame_body;
@@ -116,17 +105,13 @@ static uint16_t AS5048_PrepareReadFrame(uint16_t registerAddress)
   return AS5048_ApplyEvenParity(frame_body);
 }
 
-/* AS5048 ????????????? */
+/* 组装 NOP 帧，用于在第二拍取回上一拍的寄存器数据。 */
 static uint16_t AS5048_PrepareNopFrame(void)
 {
   return AS5048_ApplyEvenParity(SPI_NOP);
 }
 
-/*
-  * AS5048 ?????????????
-  * AS5048 ?????????????
-  * AS5048 ?????????????
- */
+/* 完成一次 16bit SPI 传输，同时负责片选拉低/拉高时序。 */
 static HAL_StatusTypeDef AS5048_TransferWord(AS5048 *device, uint16_t tx_word, uint16_t *rx_word)
 {
   HAL_StatusTypeDef status;
@@ -157,6 +142,7 @@ static HAL_StatusTypeDef AS5048_TransferWord(AS5048 *device, uint16_t tx_word, u
   return status;
 }
 
+/* 记录最近一次 SPI 收发诊断信息，便于排查空帧、校验错和错误标志。 */
 static void AS5048_RecordFrame(uint8_t index,
                                uint16_t registerAddress,
                                const uint8_t tx_frame[4],
@@ -184,6 +170,7 @@ static void AS5048_RecordFrame(uint8_t index,
     as5048Diag[index].last_rx_frame[byte_index] = rx_frame[byte_index];
   }
 
+  /* 统计成功与失败次数，便于判断 SPI 通信是否稳定。 */
   if (status == HAL_OK)
   {
     as5048Diag[index].read_ok_count++;
@@ -298,8 +285,7 @@ uint16_t AS5048_Read(const int AS5048_ID, uint16_t registerAddress)
   rx_frame[2] = (uint8_t)((rx_data_word >> 8) & 0xFFU);
   rx_frame[3] = (uint8_t)(rx_data_word & 0xFFU);
 
-  /* AS5048 ????????????? */
-  raw_word = rx_data_word;
+    raw_word = rx_data_word;
   value_14bit = (uint16_t)(raw_word & AS5048_DATA_MASK);
   parity_ok = AS5048_IsEvenParityWord(raw_word);
   ef_flag = ((raw_word & AS5048_ERR_FLAG_MASK) != 0U) ? 1U : 0U;
@@ -320,11 +306,7 @@ uint16_t AS5048_Read(const int AS5048_ID, uint16_t registerAddress)
     return 0U;
   }
 
-  /*
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-   */
-  if (parity_ok == 0U)
+    if (parity_ok == 0U)
   {
     return 0U;
   }
@@ -348,26 +330,16 @@ void AS5048_getREGValue(const int AS5048_ID)
 
   index = (uint8_t)(AS5048_ID - 1U);
 
-  /*
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-   */
-  agc_value = AS5048_Read(AS5048_ID, SPI_REG_AGC);
+    agc_value = AS5048_Read(AS5048_ID, SPI_REG_AGC);
   as5048Diag[index].last_agc_raw_word = as5048Diag[index].last_raw_word;
   as5048Diag[index].agc_parity_ok = as5048Diag[index].last_parity_ok;
   as5048Diag[index].agc_value = (uint16_t)(agc_value & 0x00FFU);
   /*
-    * AS5048 ?????????????
    * bit11 = CompHigh
    * bit10 = CompLow
    * bit9  = COF
    * bit8  = OCF
    *
-    * AS5048 ?????????????
-    * AS5048 ?????????????
    */
   as5048Diag[index].comp_high = (uint8_t)((agc_value >> 11) & 0x01U);
   as5048Diag[index].comp_low = (uint8_t)((agc_value >> 10) & 0x01U);
@@ -383,14 +355,7 @@ void AS5048_getREGValue(const int AS5048_ID)
   as5048Diag[index].last_angle_raw_word = as5048Diag[index].last_raw_word;
   as5048Diag[index].angle_parity_ok = as5048Diag[index].last_parity_ok;
 
-  /*
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-   */
-  if ((as5048Diag[index].angle_parity_ok != 0U) &&
+    if ((as5048Diag[index].angle_parity_ok != 0U) &&
       (as5048Diag[index].last_ef_flag == 0U) &&
       (as5048Diag[index].ocf != 0U) &&
       (as5048Diag[index].cof == 0U))
@@ -449,11 +414,7 @@ void AS5048_dataUpdate(const int AS5048_ID)
 
   index = (uint8_t)(AS5048_ID - 1U);
 
-  /*
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-   */
-  diff = device->angle - device->last_angle;
+    diff = device->angle - device->last_angle;
   corrected_diff = diff;
 
   if (corrected_diff > AS5048_WRAP_THRESHOLD)
@@ -465,12 +426,7 @@ void AS5048_dataUpdate(const int AS5048_ID)
     corrected_diff += AS5048_FULL_SCALE_COUNT;
   }
 
-  /*
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-    * AS5048 ?????????????
-   */
-  as5048Diag[index].last_delta_raw = corrected_diff;
+    as5048Diag[index].last_delta_raw = corrected_diff;
   if ((corrected_diff > (int)APP_AS5048_MAX_VALID_STEP_CNT) ||
       (corrected_diff < -(int)APP_AS5048_MAX_VALID_STEP_CNT))
   {

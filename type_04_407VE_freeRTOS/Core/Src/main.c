@@ -37,7 +37,7 @@
 #include "stdio.h"
 #include "AS5048.h"
 #include "bsp_can.h"
-#include "TOF050C.h"
+#include "VL53L0X_BSP.h"
 #include "message_app.h"
 #include "app_build_config.h"
 

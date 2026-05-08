@@ -71,3 +71,5 @@ type_04_407ve\message_app.o: ..\APP\encode_app.h
 type_04_407ve\message_app.o: ..\APP\app_build_config.h
 type_04_407ve\message_app.o: ..\APP\lidar_app.h
 type_04_407ve\message_app.o: ../BSP/bsp_flash.h
+type_04_407ve\message_app.o: ../BSP/AS5048.h
+type_04_407ve\message_app.o: C:\Users\X15\keil\ARM\ARMCC\Bin\..\include\math.h

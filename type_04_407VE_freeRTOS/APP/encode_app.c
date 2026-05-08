@@ -9,7 +9,7 @@
 #include <math.h>
 #include <string.h>
 
-/* ?????????????????? */
+/* 两路磁编码器 ID 与机体坐标正负方向映射。 */
 #define ENCODE_APP_SENSOR_ID_1                 (1U)
 #define ENCODE_APP_SENSOR_ID_2                 (2U)
 #define ENCODE_APP_SENSOR1_SIGN                (APP_ENCODE_SENSOR1_SIGN)
@@ -17,38 +17,70 @@
 #define ENCODE_APP_BODY_X_SIGN                 (APP_ENCODE_BODY_X_SIGN)
 #define ENCODE_APP_BODY_Y_SIGN                 (APP_ENCODE_BODY_Y_SIGN)
 
-/* ?????????????????? */
+/* 编码器解算使用的数学常量与固定采样周期。 */
 #define ENCODE_APP_PI                          (3.14159265359f)
 #define ENCODE_APP_DEG2RAD                     (0.01745329252f)
 #define ENCODE_APP_INV_DT                      (500.0f)
 #define ENCODE_APP_EPSILON                     (1e-5f)
 
-/* ?????????????????? */
+/* 单圈计数与跨零点回绕判断阈值。 */
 #define ENCODE_APP_ENCODER_FULL_SCALE_CNT      (16384)
 #define ENCODE_APP_ENCODER_HALF_SCALE_CNT      (8192)
 
-/* ?????????????????? */
+/* 运动判定与打滑检测用到的阈值参数。 */
 #define ENCODE_APP_MIN_MOVE_SPEED_MMS          (20.0f)
 #define ENCODE_APP_SLIP_ACC_DIFF_MMS2          (1800.0f)
 #define ENCODE_APP_IMU_ACCEL_SCALE_MMS2        (1000.0f)
+#define ENCODE_APP_CAL_BIN_COUNT               (64U)
+#define ENCODE_APP_CAL_MIN_BIN_COVERAGE        (40U)
+#define ENCODE_APP_CAL_MIN_TOTAL_COUNT         (65536U)
+#define ENCODE_APP_CAL_MAX_COEFF_CNT           (1200)
+#define ENCODE_APP_CAL_TIMEOUT_MS              (15000U)
+#define ENCODE_APP_RAD_TO_COUNT                ((float)ENCODE_APP_ENCODER_FULL_SCALE_CNT / (2.0f * ENCODE_APP_PI))
 
-/* ?????????????????? */
+/* 对外发布的编码器状态快照。 */
 volatile encode_app_state_t encodeState;
-/* ?????????????????? */
+/* 机体系 X/Y 速度积分与位移累计缓存。 */
  float prevVelXMms = 0.0f;
  float posBodyXMm = 0.0f;
  float posBodyYMm = 0.0f;
  float prevVelYMms = 0.0f;
-/* ?????????????????? */
+/* 原始计数静止锁定判据计数器。 */
  uint32_t staticLockCount[2] = {0U, 0U};
-/* ?????????????????? */
+/* 原始计数解锁判据计数器。 */
  uint32_t staticUnlockCount[2] = {0U, 0U};
 static osMutexId_t encodeStateMutex = NULL;
 
-/* ?????????????????? */
+/* 轮半径和夹角参数，可由配置命令动态修改。 */
 static float radiusId1Mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
 static float radiusId2Mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
 static float wheelAngleDeg = ENCODE_APP_WHEEL_ANGLE_DEG;
+
+typedef struct
+{
+  uint8_t collecting;
+  uint8_t done;
+  uint8_t reserved0;
+  uint8_t reserved1;
+  uint32_t sample_count;
+  uint32_t covered_bins;
+  uint32_t accumulated_abs_cnt;
+  uint32_t bin_mask[(ENCODE_APP_CAL_BIN_COUNT + 31U) / 32U];
+  float sum_delta_cos;
+  float sum_delta_sin;
+} encode_app_cal_sensor_t;
+
+static uint8_t s_cal_active = 0U;
+static uint8_t s_cal_use_enable = 1U;
+static uint8_t s_cal_state = ENCODE_APP_CAL_STATE_IDLE;
+static uint8_t s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NONE;
+static uint8_t s_cal_valid_mask = 0U;
+static uint8_t s_cal_pending_mask = 0U;
+static uint8_t s_cal_done_mask = 0U;
+static uint32_t s_cal_start_tick = 0U;
+static int16_t s_cal_sin_corr_cnt[2] = {0, 0};
+static int16_t s_cal_cos_corr_cnt[2] = {0, 0};
+static encode_app_cal_sensor_t s_cal_sensor[2];
 
 static float Encode_App_ClampF(float value, float min_v, float max_v)
 {
@@ -63,6 +95,171 @@ static float Encode_App_ClampF(float value, float min_v, float max_v)
   }
 
   return value;
+}
+
+static int16_t Encode_App_ClampCorrCount(float value)
+{
+  if (value > (float)ENCODE_APP_CAL_MAX_COEFF_CNT)
+  {
+    return (int16_t)ENCODE_APP_CAL_MAX_COEFF_CNT;
+  }
+
+  if (value < -(float)ENCODE_APP_CAL_MAX_COEFF_CNT)
+  {
+    return (int16_t)(-ENCODE_APP_CAL_MAX_COEFF_CNT);
+  }
+
+  if (value >= 0.0f)
+  {
+    return (int16_t)(value + 0.5f);
+  }
+
+  return (int16_t)(value - 0.5f);
+}
+
+static int32_t Encode_App_WrapAngleCount(int32_t angle_cnt)
+{
+  while (angle_cnt >= ENCODE_APP_ENCODER_FULL_SCALE_CNT)
+  {
+    angle_cnt -= ENCODE_APP_ENCODER_FULL_SCALE_CNT;
+  }
+
+  while (angle_cnt < 0)
+  {
+    angle_cnt += ENCODE_APP_ENCODER_FULL_SCALE_CNT;
+  }
+
+  return angle_cnt;
+}
+
+static void Encode_App_ResetCalCollector(uint8_t sensor_index)
+{
+  if (sensor_index >= 2U)
+  {
+    return;
+  }
+
+  (void)memset(&s_cal_sensor[sensor_index], 0, sizeof(s_cal_sensor[sensor_index]));
+}
+
+static int32_t Encode_App_ApplyCalibrationToAngle(uint8_t sensor_index, int32_t raw_angle_cnt)
+{
+  float theta_rad;
+  float corr_cnt;
+
+  if ((sensor_index >= 2U) ||
+      (s_cal_use_enable == 0U) ||
+      ((s_cal_valid_mask & (uint8_t)(1U << sensor_index)) == 0U) ||
+      (s_cal_active != 0U))
+  {
+    return Encode_App_WrapAngleCount(raw_angle_cnt);
+  }
+
+  theta_rad = ((float)raw_angle_cnt) * (2.0f * ENCODE_APP_PI / (float)ENCODE_APP_ENCODER_FULL_SCALE_CNT);
+  corr_cnt = ((float)s_cal_sin_corr_cnt[sensor_index] * sinf(theta_rad)) +
+             ((float)s_cal_cos_corr_cnt[sensor_index] * cosf(theta_rad));
+
+  return Encode_App_WrapAngleCount(raw_angle_cnt - (int32_t)Encode_App_ClampCorrCount(corr_cnt));
+}
+
+static void Encode_App_UpdateCalibrationSample(uint8_t sensor_index,
+                                               uint16_t raw_angle_cnt,
+                                               int32_t raw_delta_cnt,
+                                               uint8_t angle_valid)
+{
+  encode_app_cal_sensor_t *collector;
+  uint32_t bin_index;
+  uint32_t word_index;
+  uint32_t bit_mask;
+  float theta_rad;
+  float delta_abs;
+
+  if ((sensor_index >= 2U) || (s_cal_active == 0U) || (angle_valid == 0U))
+  {
+    return;
+  }
+
+  collector = &s_cal_sensor[sensor_index];
+  if (collector->collecting == 0U)
+  {
+    return;
+  }
+
+  raw_delta_cnt = Encode_App_NormalizeDeltaCount(raw_delta_cnt);
+  raw_delta_cnt = Encode_App_ApplyMaxStepCount(raw_delta_cnt);
+  if (raw_delta_cnt < 0)
+  {
+    raw_delta_cnt = -raw_delta_cnt;
+  }
+
+  if (raw_delta_cnt == 0)
+  {
+    return;
+  }
+
+  delta_abs = (float)raw_delta_cnt;
+  theta_rad = ((float)raw_angle_cnt) * (2.0f * ENCODE_APP_PI / (float)ENCODE_APP_ENCODER_FULL_SCALE_CNT);
+  bin_index = (((uint32_t)raw_angle_cnt) * ENCODE_APP_CAL_BIN_COUNT) / ENCODE_APP_ENCODER_FULL_SCALE_CNT;
+  if (bin_index >= ENCODE_APP_CAL_BIN_COUNT)
+  {
+    bin_index = ENCODE_APP_CAL_BIN_COUNT - 1U;
+  }
+
+  word_index = bin_index >> 5U;
+  bit_mask = 1UL << (bin_index & 31U);
+  if ((collector->bin_mask[word_index] & bit_mask) == 0U)
+  {
+    collector->bin_mask[word_index] |= bit_mask;
+    collector->covered_bins++;
+  }
+
+  collector->sample_count++;
+  collector->accumulated_abs_cnt += (uint32_t)raw_delta_cnt;
+  collector->sum_delta_cos += delta_abs * cosf(theta_rad);
+  collector->sum_delta_sin += delta_abs * sinf(theta_rad);
+}
+
+static void Encode_App_TryFinalizeCalibration(uint8_t sensor_index)
+{
+  encode_app_cal_sensor_t *collector;
+  float alpha;
+  float beta;
+  float sin_corr_cnt;
+  float cos_corr_cnt;
+
+  if ((sensor_index >= 2U) || (s_cal_active == 0U))
+  {
+    return;
+  }
+
+  collector = &s_cal_sensor[sensor_index];
+  if ((collector->collecting == 0U) ||
+      (collector->accumulated_abs_cnt < ENCODE_APP_CAL_MIN_TOTAL_COUNT) ||
+      (collector->covered_bins < ENCODE_APP_CAL_MIN_BIN_COVERAGE) ||
+      (collector->sample_count == 0U))
+  {
+    return;
+  }
+
+  alpha = (2.0f * collector->sum_delta_cos) / (float)collector->accumulated_abs_cnt;
+  beta = (2.0f * collector->sum_delta_sin) / (float)collector->accumulated_abs_cnt;
+  sin_corr_cnt = ENCODE_APP_RAD_TO_COUNT * alpha;
+  cos_corr_cnt = -ENCODE_APP_RAD_TO_COUNT * beta;
+
+  s_cal_sin_corr_cnt[sensor_index] = Encode_App_ClampCorrCount(sin_corr_cnt);
+  s_cal_cos_corr_cnt[sensor_index] = Encode_App_ClampCorrCount(cos_corr_cnt);
+  s_cal_valid_mask |= (uint8_t)(1U << sensor_index);
+  collector->collecting = 0U;
+  collector->done = 1U;
+  s_cal_done_mask |= (uint8_t)(1U << sensor_index);
+  s_cal_pending_mask &= (uint8_t)~(1U << sensor_index);
+
+  if (s_cal_pending_mask == 0U)
+  {
+    s_cal_active = 0U;
+    s_cal_state = ENCODE_APP_CAL_STATE_DONE;
+    s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NONE;
+  }
 }
 
 static int32_t Encode_App_ApplyMaxStepCount(int32_t raw_delta_cnt)
@@ -135,11 +332,7 @@ static void Encode_App_AuxToBody(float d_id1_mm,
                                  float *dy_body_mm)
 {
 #if (APP_ENCODE_ORTHOGONAL_MODEL_ENABLE != 0U)
-  /*
-    * ??????????????????
-    * ??????????????????
-    * ??????????????????
-   */
+  /* 正交模型下，两路编码器分别直接对应机体系 X/Y 位移。 */
   *dx_body_mm = d_id1_mm * ENCODE_APP_BODY_X_SIGN;
   *dy_body_mm = d_id2_mm * ENCODE_APP_BODY_Y_SIGN;
 #else
@@ -167,10 +360,7 @@ static void Encode_App_AuxToBody(float d_id1_mm,
     cos_half = (cos_half >= 0.0f) ? ENCODE_APP_EPSILON : -ENCODE_APP_EPSILON;
   }
 
-  /*
-    * ??????????????????
-    * ??????????????????
-   */
+  /* 虚拟传感器模式下，用仿真角度初始化编码器当前位置。 */
   body_x_base = (d_id2_mm - d_id1_mm) / (2.0f * sin_half);
   body_y_base = (d_id2_mm + d_id1_mm) / (2.0f * cos_half);
 
@@ -233,6 +423,14 @@ void Encode_App_Init(void)
   radiusId1Mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
   radiusId2Mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
   wheelAngleDeg = ENCODE_APP_WHEEL_ANGLE_DEG;
+  s_cal_active = 0U;
+  s_cal_state = ENCODE_APP_CAL_STATE_IDLE;
+  s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NONE;
+  s_cal_pending_mask = 0U;
+  s_cal_done_mask = 0U;
+  s_cal_start_tick = 0U;
+  Encode_App_ResetCalCollector(0U);
+  Encode_App_ResetCalCollector(1U);
 
   if (encodeStateMutex != NULL)
   {
@@ -240,10 +438,7 @@ void Encode_App_Init(void)
   }
 
 #if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
-  /*
-    * ??????????????????
-    * ??????????????????
-   */
+  /* 虚拟传感器模式下，用仿真角度初始化编码器当前位置。 */
   VirtualSensor_App_GetSnapshot(&snapshot);
 #if (APP_AS5048_SPI1_ENABLE != 0U)
   AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle = snapshot.encoder_angle_cnt[0];
@@ -297,6 +492,11 @@ void Encode_App_TaskStep(void)
   uint8_t static_like_sample_y;
   uint8_t static_lock_active_x;
   uint8_t static_lock_active_y;
+  uint16_t raw_angle_cnt_id1 = 0U;
+  uint16_t raw_angle_cnt_id2 = 0U;
+  uint8_t raw_angle_valid_id1 = 0U;
+  uint8_t raw_angle_valid_id2 = 0U;
+  uint32_t now_tick;
 #if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
   virtual_sensor_snapshot_t snapshot;
 #endif
@@ -320,25 +520,53 @@ void Encode_App_TaskStep(void)
 #endif
 #endif
 
-#if (APP_AS5048_SPI1_ENABLE != 0U)
-  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_1);
-#endif
-#if (APP_AS5048_SPI2_ENABLE != 0U)
-  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_2);
-#endif
-
   raw1 = 0;
   raw2 = 0;
 #if (APP_AS5048_SPI1_ENABLE != 0U)
+  raw_angle_cnt_id1 = as5048Diag[ENCODE_APP_SENSOR_ID_1 - 1].last_value_14bit;
+  raw_angle_valid_id1 = as5048Diag[ENCODE_APP_SENSOR_ID_1 - 1].angle_valid;
+  if (raw_angle_valid_id1 != 0U)
+  {
+    AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle = (int)Encode_App_ApplyCalibrationToAngle(ENCODE_APP_SENSOR_ID_1 - 1U,
+                                                                                          (int32_t)raw_angle_cnt_id1);
+  }
+  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_1);
   raw1 = Encode_App_NormalizeDeltaCount(AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].delta_dis);
+  Encode_App_UpdateCalibrationSample(ENCODE_APP_SENSOR_ID_1 - 1U,
+                                     raw_angle_cnt_id1,
+                                     raw1,
+                                     raw_angle_valid_id1);
+  Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_1 - 1U);
   raw1 = Encode_App_ApplyMaxStepCount(raw1);
   raw1 = Encode_App_ApplyDeadbandCount(raw1);
 #endif
 #if (APP_AS5048_SPI2_ENABLE != 0U)
+  raw_angle_cnt_id2 = as5048Diag[ENCODE_APP_SENSOR_ID_2 - 1].last_value_14bit;
+  raw_angle_valid_id2 = as5048Diag[ENCODE_APP_SENSOR_ID_2 - 1].angle_valid;
+  if (raw_angle_valid_id2 != 0U)
+  {
+    AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle = (int)Encode_App_ApplyCalibrationToAngle(ENCODE_APP_SENSOR_ID_2 - 1U,
+                                                                                          (int32_t)raw_angle_cnt_id2);
+  }
+  AS5048_dataUpdate(ENCODE_APP_SENSOR_ID_2);
   raw2 = Encode_App_NormalizeDeltaCount(AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].delta_dis);
+  Encode_App_UpdateCalibrationSample(ENCODE_APP_SENSOR_ID_2 - 1U,
+                                     raw_angle_cnt_id2,
+                                     raw2,
+                                     raw_angle_valid_id2);
+  Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_2 - 1U);
   raw2 = Encode_App_ApplyMaxStepCount(raw2);
   raw2 = Encode_App_ApplyDeadbandCount(raw2);
 #endif
+
+  now_tick = osKernelGetTickCount();
+  if ((s_cal_active != 0U) &&
+      ((now_tick - s_cal_start_tick) >= ENCODE_APP_CAL_TIMEOUT_MS))
+  {
+    s_cal_active = 0U;
+    s_cal_state = ENCODE_APP_CAL_STATE_FAILED;
+    s_cal_fail_reason = ENCODE_APP_CAL_FAIL_TIMEOUT;
+  }
 
   static_like_sample_x = Encode_App_IsStaticLikeSample(raw1);
   static_like_sample_y = Encode_App_IsStaticLikeSample(raw2);
@@ -586,3 +814,229 @@ void Encode_App_GetGeometry(float *radius_id1_mm, float *radius_id2_mm, float *w
   }
 }
 
+uint8_t Encode_App_StartCalibration(void)
+{
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  s_cal_active = 1U;
+  s_cal_state = ENCODE_APP_CAL_STATE_RUNNING;
+  s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NONE;
+  s_cal_pending_mask = 0U;
+  s_cal_done_mask = 0U;
+  s_cal_start_tick = osKernelGetTickCount();
+  Encode_App_ResetCalCollector(0U);
+  Encode_App_ResetCalCollector(1U);
+
+#if (APP_AS5048_SPI1_ENABLE != 0U)
+  s_cal_sensor[0].collecting = 1U;
+  s_cal_pending_mask |= 0x01U;
+#endif
+#if (APP_AS5048_SPI2_ENABLE != 0U)
+  s_cal_sensor[1].collecting = 1U;
+  s_cal_pending_mask |= 0x02U;
+#endif
+
+  if (s_cal_pending_mask == 0U)
+  {
+    s_cal_active = 0U;
+    s_cal_state = ENCODE_APP_CAL_STATE_FAILED;
+    s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NO_SENSOR;
+  }
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+
+  return s_cal_pending_mask;
+}
+
+void Encode_App_ClearCalibration(void)
+{
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  s_cal_active = 0U;
+  s_cal_state = ENCODE_APP_CAL_STATE_IDLE;
+  s_cal_fail_reason = ENCODE_APP_CAL_FAIL_NONE;
+  s_cal_valid_mask = 0U;
+  s_cal_pending_mask = 0U;
+  s_cal_done_mask = 0U;
+  s_cal_start_tick = 0U;
+  s_cal_sin_corr_cnt[0] = 0;
+  s_cal_sin_corr_cnt[1] = 0;
+  s_cal_cos_corr_cnt[0] = 0;
+  s_cal_cos_corr_cnt[1] = 0;
+  Encode_App_ResetCalCollector(0U);
+  Encode_App_ResetCalCollector(1U);
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+}
+
+void Encode_App_GetCalibrationState(encode_app_calib_state_t *out_state)
+{
+  if (out_state == NULL)
+  {
+    return;
+  }
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  (void)memset(out_state, 0, sizeof(*out_state));
+  out_state->active = s_cal_active;
+  out_state->use_enable = s_cal_use_enable;
+  out_state->state = s_cal_state;
+  out_state->fail_reason = s_cal_fail_reason;
+  out_state->valid_mask = s_cal_valid_mask;
+  out_state->pending_mask = s_cal_pending_mask;
+  out_state->done_mask = s_cal_done_mask;
+  out_state->start_tick = s_cal_start_tick;
+  out_state->sample_count_id1 = s_cal_sensor[0].sample_count;
+  out_state->sample_count_id2 = s_cal_sensor[1].sample_count;
+  out_state->covered_bins_id1 = s_cal_sensor[0].covered_bins;
+  out_state->covered_bins_id2 = s_cal_sensor[1].covered_bins;
+  out_state->accumulated_count_id1 = s_cal_sensor[0].accumulated_abs_cnt;
+  out_state->accumulated_count_id2 = s_cal_sensor[1].accumulated_abs_cnt;
+  out_state->sin_corr_cnt_id1 = s_cal_sin_corr_cnt[0];
+  out_state->cos_corr_cnt_id1 = s_cal_cos_corr_cnt[0];
+  out_state->sin_corr_cnt_id2 = s_cal_sin_corr_cnt[1];
+  out_state->cos_corr_cnt_id2 = s_cal_cos_corr_cnt[1];
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+}
+
+void Encode_App_SetCalibrationUseEnable(uint8_t enable)
+{
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  s_cal_use_enable = (enable != 0U) ? 1U : 0U;
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+}
+
+uint8_t Encode_App_GetCalibrationUseEnable(void)
+{
+  uint8_t enable;
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  enable = s_cal_use_enable;
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+
+  return enable;
+}
+
+void Encode_App_SetCalibrationCoeffs(uint8_t valid_mask,
+                                     int16_t sin_corr_cnt_id1,
+                                     int16_t cos_corr_cnt_id1,
+                                     int16_t sin_corr_cnt_id2,
+                                     int16_t cos_corr_cnt_id2)
+{
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  s_cal_valid_mask = (uint8_t)(valid_mask & 0x03U);
+  s_cal_sin_corr_cnt[0] = sin_corr_cnt_id1;
+  s_cal_cos_corr_cnt[0] = cos_corr_cnt_id1;
+  s_cal_sin_corr_cnt[1] = sin_corr_cnt_id2;
+  s_cal_cos_corr_cnt[1] = cos_corr_cnt_id2;
+
+#if (APP_AS5048_SPI1_ENABLE != 0U)
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle = (int)Encode_App_ApplyCalibrationToAngle(0U,
+                                                                                       AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle);
+  AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].last_angle = AS5048s[ENCODE_APP_SENSOR_ID_1 - 1].angle;
+#endif
+#if (APP_AS5048_SPI2_ENABLE != 0U)
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle = (int)Encode_App_ApplyCalibrationToAngle(1U,
+                                                                                       AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle);
+  AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].last_angle = AS5048s[ENCODE_APP_SENSOR_ID_2 - 1].angle;
+#endif
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+}
+
+void Encode_App_GetCalibrationCoeffs(uint8_t *valid_mask,
+                                     int16_t *sin_corr_cnt_id1,
+                                     int16_t *cos_corr_cnt_id1,
+                                     int16_t *sin_corr_cnt_id2,
+                                     int16_t *cos_corr_cnt_id2)
+{
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexAcquire(encodeStateMutex, osWaitForever);
+  }
+
+  if (valid_mask != NULL)
+  {
+    *valid_mask = s_cal_valid_mask;
+  }
+  if (sin_corr_cnt_id1 != NULL)
+  {
+    *sin_corr_cnt_id1 = s_cal_sin_corr_cnt[0];
+  }
+  if (cos_corr_cnt_id1 != NULL)
+  {
+    *cos_corr_cnt_id1 = s_cal_cos_corr_cnt[0];
+  }
+  if (sin_corr_cnt_id2 != NULL)
+  {
+    *sin_corr_cnt_id2 = s_cal_sin_corr_cnt[1];
+  }
+  if (cos_corr_cnt_id2 != NULL)
+  {
+    *cos_corr_cnt_id2 = s_cal_cos_corr_cnt[1];
+  }
+
+  if (encodeStateMutex != NULL)
+  {
+    (void)osMutexRelease(encodeStateMutex);
+  }
+}
+
+void Encode_App_Task(void *argument)
+{
+  uint32_t next_wake_tick;
+
+  (void)argument;
+  next_wake_tick = osKernelGetTickCount();
+  Encode_App_Init();
+
+  for (;;)
+  {
+    Encode_App_TaskStep();
+    next_wake_tick += ENCODE_APP_TASK_PERIOD_MS;
+    (void)osDelayUntil(next_wake_tick);
+  }
+}

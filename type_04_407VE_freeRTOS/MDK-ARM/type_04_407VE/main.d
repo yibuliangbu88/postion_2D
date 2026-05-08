@@ -91,5 +91,5 @@ type_04_407ve\main.o: ../MDK-ARM/rtwtypes.h
 type_04_407ve\main.o: ../BSP/AS5048.h
 type_04_407ve\main.o: ../APP/app_build_config.h
 type_04_407ve\main.o: ../BSP/bsp_can.h
-type_04_407ve\main.o: ../BSP/TOF050C.h
+type_04_407ve\main.o: ../BSP/VL53L0X_BSP.h
 type_04_407ve\main.o: ../APP/message_app.h
