@@ -1,0 +1,36 @@
+# Keil/ARM build artifacts
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.o
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.d
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.crf
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.axf
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.hex
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.map
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.htm
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.lnp
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.dep
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.iex
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.lst
+type_04_407VE_freeRTOS/MDK-ARM/type_04_407VE/*.build_log.htm
+type_04_407VE_freeRTOS/MDK-ARM/uv4_build.log
+
+# LaTeX build artifacts
+docs/*.aux
+docs/*.fdb_latexmk
+docs/*.fls
+docs/*.log
+docs/*.out
+docs/*.pdf
+docs/*.synctex.gz
+docs/*.toc
+docs/*.xdv
+
+# Python caches
+**/__pycache__/
+*.pyc
+
+# Archives
+*.zip
+*.7z
+
+# Temp files
+tmp_*.txt
