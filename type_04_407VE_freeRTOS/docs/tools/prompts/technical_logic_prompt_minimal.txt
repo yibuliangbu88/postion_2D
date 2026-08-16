@@ -1,0 +1,35 @@
+Draw a minimalist thesis-style technical logic flowchart in Chinese.
+
+Requirements:
+- white background
+- simple flat blocks
+- clean black or low-saturation colors
+- strict alignment
+- no decorative visual effects
+- all text inside blocks
+- suitable for paper printing
+
+Structure:
+- 感知输入层
+  - 双路 AS5048 磁编码器
+  - DM_IMU
+  - VL53L0X ToF
+  - 串口 / CAN / USB 命令
+- APP 处理层
+  - encode_app
+  - IMU_app
+  - lidar_app
+  - message_app / config
+- 融合决策层
+  - Fusion 主链路
+  - IMU 辅助判据
+  - ToF 约束链路
+  - 状态融合
+- 输出层
+  - X_MM, Y_MM, YAW, H_MM, STATE
+
+Show the following logic clearly:
+- 编码器机体系位移作为主里程输入
+- IMU yaw 用于世界系投影
+- ToF 高度超限时冻结位置更新
+- 最终统一输出位置、高度和状态

@@ -1,0 +1,70 @@
+Generate a clean academic workflow diagram for an embedded multi-sensor localization system.
+
+Style requirements:
+- thesis-quality flowchart
+- white background
+- flat 2D style
+- Chinese labels only
+- all text must stay fully inside boxes
+- boxes must be aligned to a clean grid
+- arrows must be straight, mostly orthogonal, and non-overlapping
+- suitable for direct use in an undergraduate thesis or defense PPT
+- do not use realistic product rendering
+- do not make the layout crowded
+
+Title:
+- 系统整体工作流程图
+
+Main instruction:
+Create a vertical or top-down flowchart that clearly shows the complete runtime process of the system.
+
+The workflow must include these eight stages in order:
+
+1. 上电初始化
+- 完成时钟、GPIO、DMA、SPI、IIC、CAN、UART、USB 等底层外设初始化
+
+2. 参数恢复
+- 从片上 Flash 读取用户参数
+- 包括轮径、比例系数、打滑阈值、离地阈值
+- 包括安装面检测开关、编码器校准数据及使能状态
+
+3. 任务创建与预热
+- 创建 FreeRTOS 任务
+- 初始化互斥量、消息队列、心跳监测变量
+- 进入传感器预热与初始稳定阶段
+
+4. 周期采集
+- 编码器任务、IMU 任务、ToF 任务按固定周期采集数据
+- 分别更新对应状态结构体
+
+5. 融合计算
+- 融合任务读取各传感器状态
+- 对编码器增量进行坐标变换
+- 对高度数据进行修正
+- 执行打滑检测、离地冻结、安装面检测等逻辑
+
+6. 状态判断
+- 根据融合结果判断 stationary / moving / slip / tof hold / tilt warning
+
+7. 结果发布
+- 消息任务根据通信模式和发送周期
+- 输出位置、航向角、高度、状态字及必要调试量
+
+8. 异常处理与命令交互
+- 当用户通过串口、CAN 或 USB 发送命令时
+- 消息模块解析并转发到对应配置接口
+- 实现参数调整、校准控制和状态查询
+- 若出现传感器异常、任务卡死、离地或安装不平
+- 系统通过标志位和文本消息提示，并按策略执行冻结或忽略处理
+
+Visual hints:
+- use one box per stage
+- connect them in a clear sequence
+- optionally place “命令交互” and “异常处理” as side branches connected to the main loop
+- use moderate color accents to distinguish initialization, acquisition, fusion, output, and exception handling
+
+Important constraints:
+- no text outside boxes
+- no tiny unreadable labels
+- keep enough margin between blocks
+- make the final figure formal, balanced, and easy to read

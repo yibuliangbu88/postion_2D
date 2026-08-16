@@ -1,0 +1,40 @@
+Create a polished presentation-style hardware connection diagram for a robot localization controller.
+
+Style:
+- clean, modern, professional
+- light background with subtle color accents
+- no messy wires
+- all text fully contained inside boxes
+- symmetric layout
+- clean line routing
+- Chinese labels
+- suitable for thesis defense PPT
+
+Must include:
+- center main controller: STM32F407VET6 主控板
+- left top: AS5048 磁编码器 X
+- left bottom: AS5048 磁编码器 Y
+- right top: DM_IMU
+- right bottom: VL53L0X ToF
+- bottom communication row: USART1, CAN2, USB FS CDC
+
+Show these interface mappings clearly:
+- SPI1: PA5/PA6/PA7 + CS PA4
+- SPI2: PB13/PB14/PB15 + CS PB12
+- CAN1: PD0/PD1
+- I2C2: PB10/PB11
+- RST: PA15
+- USART1: PA9/PA10
+- CAN2: PB5/PB6
+- USB FS: PA11/PA12
+
+Text to show inside the main controller block:
+- FreeRTOS 多任务调度
+- 参数与校准数据保存在片上 Flash
+- 编码器主里程 + IMU 航向辅助 + ToF 离地保护
+
+Important:
+- this is a diagram, not a realistic electronic product rendering
+- do not draw tiny unreadable text
+- use medium-size Chinese fonts
+- leave enough margin around each element

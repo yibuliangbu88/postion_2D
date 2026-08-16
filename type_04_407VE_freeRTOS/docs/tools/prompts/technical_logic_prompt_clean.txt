@@ -1,0 +1,74 @@
+Generate a clean academic workflow diagram for a multi-sensor planar localization system.
+
+Output requirements:
+- thesis-quality flowchart
+- white background
+- flat 2D style
+- layered structure from top to bottom
+- all labels fully inside blocks
+- blocks aligned to a grid
+- no overlapping arrows
+- Chinese labels only
+- suitable for direct use in an undergraduate thesis
+
+Title:
+- 整体技术思路逻辑图
+
+Layer 1: 感知输入层
+- 双路 AS5048 磁编码器
+  - 输出绝对角度、机体系位移增量与速度
+- DM_IMU
+  - 输出 yaw、姿态角、加速度
+- VL53L0X ToF
+  - 输出离地高度与有效性状态
+- 串口 / CAN / USB 命令
+  - 参数下发、状态查询、调试量观察
+
+Layer 2: APP 处理层
+- encode_app
+  - 绝对角度读取
+  - 差分、回绕处理、限幅、死区
+  - 输出 Δx_b、Δy_b、v_x、v_y
+- IMU_app
+  - CAN 解包
+  - 姿态更新与滤波
+  - 输出 yaw / accel / motion
+- lidar_app
+  - 高度采样与滤波
+  - 有效性判定
+  - 输出 hold / valid / height
+- message_app / config
+  - 命令解析
+  - Flash 参数读写
+  - 调试量与状态输出
+
+Layer 3: 融合决策层
+- Fusion 主链路
+  - 编码器机体系位移作为主里程输入
+  - 利用 IMU yaw 投影到世界坐标系
+  - 积分得到 X、Y 位置
+- IMU 辅助判据
+  - 运动状态识别
+  - 趋势对比
+  - 辅助打滑与异常判定
+- ToF 约束链路
+  - 离地高度检测
+  - 超阈值冻结位置更新
+  - 抑制悬空误积分
+- 状态融合
+  - stationary / moving / slip / tof hold
+
+Layer 4: 输出层
+- X_MM
+- Y_MM
+- YAW
+- H_MM
+- STATE
+- 调试与状态信息
+
+Core message:
+- 编码器负责“走多少”
+- IMU 负责“朝哪走”
+- ToF 负责“此时能不能信”
+
+Make it balanced, readable, and formal.

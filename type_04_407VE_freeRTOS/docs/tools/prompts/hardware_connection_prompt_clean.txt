@@ -1,0 +1,64 @@
+Generate a clean academic hardware connection diagram for an embedded robot localization system.
+
+Output requirements:
+- thesis-quality technical diagram
+- white background
+- flat 2D vector-like style
+- no perspective, no 3D rendering, no PCB photo style
+- all labels must stay fully inside their boxes
+- boxes must be aligned and evenly spaced
+- connector lines must be neat, mostly orthogonal, and non-overlapping
+- Chinese labels only
+- suitable for direct use in an undergraduate thesis
+
+Diagram title:
+- STM32F407VET6 硬件连接图
+
+Central block:
+- STM32F407VET6 主控板
+- FreeRTOS 多任务调度
+- 片上 Flash 参数与校准数据存储
+
+Left side blocks:
+- AS5048 磁编码器 X
+  - X 方向位移主测量
+  - SPI1, 16-bit
+- AS5048 磁编码器 Y
+  - Y 方向位移主测量
+  - SPI2, 16-bit
+
+Right side blocks:
+- DM_IMU
+  - Yaw / 姿态 / 加速度
+  - CAN1 输入
+- VL53L0X ToF
+  - 离地高度检测
+  - I2C2 通信
+  - PA15 复位控制
+
+Bottom blocks:
+- USART1
+  - PA9 : TX
+  - PA10 : RX
+- CAN2
+  - PB5 : RX
+  - PB6 : TX
+- USB FS CDC
+  - PA11 : DM
+  - PA12 : DP
+
+Pin labels:
+- X encoder: SPI1, PA5/PA6/PA7, CS PA4
+- Y encoder: SPI2, PB13/PB14/PB15, CS PB12
+- IMU: CAN1, PD0/PD1
+- ToF: I2C2, PB10/PB11, RST PA15
+- USART1: PA9/PA10
+- CAN2: PB5/PB6
+- USB: PA11/PA12
+
+Functional note:
+- 编码器负责主里程
+- IMU 负责航向辅助
+- ToF 负责离地约束
+
+Make the final diagram look strict, tidy, balanced, and easy to read.

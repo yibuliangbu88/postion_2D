@@ -1,0 +1,36 @@
+Redraw a clean academic hardware connection diagram for an embedded robot localization system.
+
+Style requirements:
+- flat technical illustration, not hand-drawn
+- white or very light background
+- aligned boxes, evenly spaced layout
+- all text must stay inside boxes
+- use Chinese labels
+- suitable for undergraduate thesis and PPT
+- no decorative perspective, no 3D device rendering
+- no clutter, no overlapping lines
+- use orthogonal connector lines where possible
+
+Main content:
+- center: STM32F407VET6 main controller board
+- left top: AS5048 magnetic encoder X
+- left bottom: AS5048 magnetic encoder Y
+- right top: DM_IMU
+- right bottom: VL53L0X ToF
+- bottom: USART1, CAN2, USB FS CDC communication blocks
+
+Pin/interface labels:
+- X encoder: SPI1, PA5/PA6/PA7, CS PA4
+- Y encoder: SPI2, PB13/PB14/PB15, CS PB12
+- IMU: CAN1, PD0/PD1
+- ToF: I2C2, PB10/PB11, reset PA15
+- USART1: PA9/PA10
+- CAN2: PB5/PB6
+- USB FS: PA11/PA12
+
+Functional note:
+- encoders are the main odometry source
+- IMU provides yaw and motion assistance
+- ToF provides off-ground protection
+
+The final image should look like a neat thesis figure, with clear alignment and readable labels.

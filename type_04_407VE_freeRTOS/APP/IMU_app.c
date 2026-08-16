@@ -802,8 +802,8 @@ void IMU_App_TaskStep(void)
     imuVelYFromAccMms = -IMU_APP_VEL_LIMIT_MMS;
   }
 
-  diff_ax = enc_state.acc_body_x_mms2 - imu_acc_x_mms2;
-  diff_ay = enc_state.acc_body_y_mms2 - imu_acc_y_mms2;
+  diff_ax = enc_state.slip_acc_body_x_mms2 - imu_acc_x_mms2;
+  diff_ay = enc_state.slip_acc_body_y_mms2 - imu_acc_y_mms2;
   diff_a_norm = sqrtf(diff_ax * diff_ax + diff_ay * diff_ay);
   slip_flag = ((enc_state.slip_flag != 0U) || (diff_a_norm > IMU_APP_ACC_DIFF_SLIP_MMS2)) ? 1U : 0U;
   alpha_enc = (slip_flag != 0U) ? IMU_APP_ALPHA_ENCODER_SLIP : IMU_APP_ALPHA_ENCODER_NORMAL;

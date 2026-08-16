@@ -45,11 +45,25 @@ volatile encode_app_state_t encodeState;
  float posBodyXMm = 0.0f;
  float posBodyYMm = 0.0f;
  float prevVelYMms = 0.0f;
+ float prevSlipVelXMms = 0.0f;
+ float prevSlipVelYMms = 0.0f;
 /* 原始计数静止锁定判据计数器。 */
  uint32_t staticLockCount[2] = {0U, 0U};
 /* 原始计数解锁判据计数器。 */
  uint32_t staticUnlockCount[2] = {0U, 0U};
 static osMutexId_t encodeStateMutex = NULL;
+
+typedef struct
+{
+  float abs_disp_mm_buf[APP_ENCODE_STATIC_WINDOW_PERIOD_MAX];
+  uint8_t active_flag_buf[APP_ENCODE_STATIC_WINDOW_PERIOD_MAX];
+  uint32_t write_index;
+  uint32_t valid_count;
+  uint32_t active_count;
+  float sum_abs_disp_mm;
+} encode_app_static_window_t;
+
+static encode_app_static_window_t s_static_window[2];
 
 /* 轮半径和夹角参数，可由配置命令动态修改。 */
 static float radiusId1Mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
@@ -326,6 +340,87 @@ static float Encode_App_GetMmPerCount(float wheel_radius_mm)
   return (2.0f * ENCODE_APP_PI * wheel_radius_mm) / ENCODE_APP_COUNTS_PER_REV;
 }
 
+static void Encode_App_ResetStaticWindow(uint32_t axis)
+{
+  if (axis >= 2U)
+  {
+    return;
+  }
+
+  (void)memset((void *)&s_static_window[axis], 0, sizeof(s_static_window[axis]));
+}
+
+static void Encode_App_UpdateStaticWindow(uint32_t axis, float delta_mm)
+{
+  encode_app_static_window_t *window;
+  uint32_t index;
+  float abs_disp_mm;
+  uint8_t active_flag;
+
+  if (axis >= 2U)
+  {
+    return;
+  }
+
+  window = &s_static_window[axis];
+  index = window->write_index;
+
+  if (window->valid_count >= APP_ENCODE_STATIC_WINDOW_PERIOD)
+  {
+    window->sum_abs_disp_mm -= window->abs_disp_mm_buf[index];
+    if (window->active_flag_buf[index] != 0U)
+    {
+      window->active_count--;
+    }
+  }
+  else
+  {
+    window->valid_count++;
+  }
+
+  abs_disp_mm = fabsf(delta_mm);
+  active_flag = (abs_disp_mm > ENCODE_APP_EPSILON) ? 1U : 0U;
+
+  window->abs_disp_mm_buf[index] = abs_disp_mm;
+  window->active_flag_buf[index] = active_flag;
+  window->sum_abs_disp_mm += abs_disp_mm;
+  if (active_flag != 0U)
+  {
+    window->active_count++;
+  }
+
+  index++;
+  if (index >= APP_ENCODE_STATIC_WINDOW_PERIOD)
+  {
+    index = 0U;
+  }
+  window->write_index = index;
+}
+
+static uint8_t Encode_App_IsStaticWindowLocked(uint32_t axis)
+{
+  const encode_app_static_window_t *window;
+
+  if (axis >= 2U)
+  {
+    return 0U;
+  }
+
+  window = &s_static_window[axis];
+  if (window->valid_count < APP_ENCODE_STATIC_WINDOW_PERIOD)
+  {
+    return 0U;
+  }
+
+  if ((window->sum_abs_disp_mm < APP_ENCODE_STATIC_WINDOW_DISP_MM) &&
+      ((window->active_count * 3U) < APP_ENCODE_STATIC_WINDOW_PERIOD))
+  {
+    return 1U;
+  }
+
+  return 0U;
+}
+
 static void Encode_App_AuxToBody(float d_id1_mm,
                                  float d_id2_mm,
                                  float *dx_body_mm,
@@ -416,10 +511,14 @@ void Encode_App_Init(void)
   (void)memset((void *)&encodeState, 0, sizeof(encodeState));
   prevVelXMms = 0.0f;
   prevVelYMms = 0.0f;
+  prevSlipVelXMms = 0.0f;
+  prevSlipVelYMms = 0.0f;
   staticLockCount[0] = 0U;
   staticLockCount[1] = 0U;
   staticUnlockCount[0] = 0U;
   staticUnlockCount[1] = 0U;
+  Encode_App_ResetStaticWindow(0U);
+  Encode_App_ResetStaticWindow(1U);
   radiusId1Mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
   radiusId2Mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
   wheelAngleDeg = ENCODE_APP_WHEEL_ANGLE_DEG;
@@ -486,8 +585,15 @@ void Encode_App_TaskStep(void)
   float vel_y_mms;
   float acc_x_mms2;
   float acc_y_mms2;
+  float slip_dx_body_mm;
+  float slip_dy_body_mm;
+  float slip_vel_x_mms;
+  float slip_vel_y_mms;
+  float slip_acc_x_mms2;
+  float slip_acc_y_mms2;
   uint8_t slip_flag;
-  uint8_t static_like_sample;
+  float raw_d1_mm;
+  float raw_d2_mm;
   uint8_t static_like_sample_x;
   uint8_t static_like_sample_y;
   uint8_t static_lock_active_x;
@@ -568,91 +674,116 @@ void Encode_App_TaskStep(void)
     s_cal_fail_reason = ENCODE_APP_CAL_FAIL_TIMEOUT;
   }
 
-  static_like_sample_x = Encode_App_IsStaticLikeSample(raw1);
-  static_like_sample_y = Encode_App_IsStaticLikeSample(raw2);
+  mm_per_count_id1 = Encode_App_GetMmPerCount(radiusId1Mm);
+  mm_per_count_id2 = Encode_App_GetMmPerCount(radiusId2Mm);
+  raw_d1_mm = ((float)raw1) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
+  raw_d2_mm = ((float)raw2) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
 
-  if (static_like_sample_x != 0U)
-  {
-    if (staticLockCount[0] < APP_ENCODE_STATIC_LOCK_CONFIRM)
+  /* 打滑检测保留窗口锁定前的位移链路，避免低速小位移被提前压零。 */
+  Encode_App_AuxToBody(raw_d1_mm, raw_d2_mm, &slip_dx_body_mm, &slip_dy_body_mm);
+  slip_vel_x_mms = slip_dx_body_mm * ENCODE_APP_INV_DT;
+  slip_vel_y_mms = slip_dy_body_mm * ENCODE_APP_INV_DT;
+  slip_acc_x_mms2 = (slip_vel_x_mms - prevSlipVelXMms) * ENCODE_APP_INV_DT;
+  slip_acc_y_mms2 = (slip_vel_y_mms - prevSlipVelYMms) * ENCODE_APP_INV_DT;
+
+#if (APP_ENCODE_STATIC_WINDOW_ENABLE != 0U)
+  Encode_App_UpdateStaticWindow(0U, raw_d1_mm);
+  Encode_App_UpdateStaticWindow(1U, raw_d2_mm);
+
+  static_lock_active_x = Encode_App_IsStaticWindowLocked(0U);
+  static_lock_active_y = Encode_App_IsStaticWindowLocked(1U);
+
+  staticLockCount[0] = s_static_window[0].valid_count - s_static_window[0].active_count;
+  staticLockCount[1] = s_static_window[1].valid_count - s_static_window[1].active_count;
+  staticUnlockCount[0] = s_static_window[0].active_count;
+  staticUnlockCount[1] = s_static_window[1].active_count;
+#else
+    static_like_sample_x = Encode_App_IsStaticLikeSample(raw1);
+    static_like_sample_y = Encode_App_IsStaticLikeSample(raw2);
+
+    if (static_like_sample_x != 0U)
     {
-      staticLockCount[0]++;
-    }
-    staticUnlockCount[0] = 0U;
-  }
-  else if (staticLockCount[0] >= APP_ENCODE_STATIC_LOCK_CONFIRM)
-  {
-    if (Encode_App_IsUnlockLikeSample(raw1) != 0U)
-    {
-      if (staticUnlockCount[0] < APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+      if (staticLockCount[0] < APP_ENCODE_STATIC_LOCK_CONFIRM)
       {
-        staticUnlockCount[0]++;
+        staticLockCount[0]++;
       }
-      if (staticUnlockCount[0] >= APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+      staticUnlockCount[0] = 0U;
+    }
+    else if (staticLockCount[0] >= APP_ENCODE_STATIC_LOCK_CONFIRM)
+    {
+      if (Encode_App_IsUnlockLikeSample(raw1) != 0U)
       {
-        staticLockCount[0] = 0U;
+        if (staticUnlockCount[0] < APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+        {
+          staticUnlockCount[0]++;
+        }
+        if (staticUnlockCount[0] >= APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+        {
+          staticLockCount[0] = 0U;
+          staticUnlockCount[0] = 0U;
+        }
+      }
+      else
+      {
         staticUnlockCount[0] = 0U;
       }
     }
     else
     {
+      staticLockCount[0] = 0U;
       staticUnlockCount[0] = 0U;
     }
-  }
-  else
-  {
-    staticLockCount[0] = 0U;
-    staticUnlockCount[0] = 0U;
-  }
 
-  if (static_like_sample_y != 0U)
-  {
-    if (staticLockCount[1] < APP_ENCODE_STATIC_LOCK_CONFIRM)
+    if (static_like_sample_y != 0U)
     {
-      staticLockCount[1]++;
-    }
-    staticUnlockCount[1] = 0U;
-  }
-  else if (staticLockCount[1] >= APP_ENCODE_STATIC_LOCK_CONFIRM)
-  {
-    if (Encode_App_IsUnlockLikeSample(raw2) != 0U)
-    {
-      if (staticUnlockCount[1] < APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+      if (staticLockCount[1] < APP_ENCODE_STATIC_LOCK_CONFIRM)
       {
-        staticUnlockCount[1]++;
+        staticLockCount[1]++;
       }
-      if (staticUnlockCount[1] >= APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+      staticUnlockCount[1] = 0U;
+    }
+    else if (staticLockCount[1] >= APP_ENCODE_STATIC_LOCK_CONFIRM)
+    {
+      if (Encode_App_IsUnlockLikeSample(raw2) != 0U)
       {
-        staticLockCount[1] = 0U;
+        if (staticUnlockCount[1] < APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+        {
+          staticUnlockCount[1]++;
+        }
+        if (staticUnlockCount[1] >= APP_ENCODE_STATIC_UNLOCK_CONFIRM)
+        {
+          staticLockCount[1] = 0U;
+          staticUnlockCount[1] = 0U;
+        }
+      }
+      else
+      {
         staticUnlockCount[1] = 0U;
       }
     }
     else
     {
+      staticLockCount[1] = 0U;
       staticUnlockCount[1] = 0U;
     }
-  }
-  else
-  {
-    staticLockCount[1] = 0U;
-    staticUnlockCount[1] = 0U;
-  }
 
-  static_lock_active_x = (staticLockCount[0] >= APP_ENCODE_STATIC_LOCK_CONFIRM) ? 1U : 0U;
-  static_lock_active_y = (staticLockCount[1] >= APP_ENCODE_STATIC_LOCK_CONFIRM) ? 1U : 0U;
+    static_lock_active_x = (staticLockCount[0] >= APP_ENCODE_STATIC_LOCK_CONFIRM) ? 1U : 0U;
+    static_lock_active_y = (staticLockCount[1] >= APP_ENCODE_STATIC_LOCK_CONFIRM) ? 1U : 0U;
+#endif
 
   if (static_lock_active_x != 0U)
   {
     raw1 = 0;
+    raw_d1_mm = 0.0f;
   }
   if (static_lock_active_y != 0U)
   {
     raw2 = 0;
+    raw_d2_mm = 0.0f;
   }
 
-  mm_per_count_id1 = Encode_App_GetMmPerCount(radiusId1Mm);
-  mm_per_count_id2 = Encode_App_GetMmPerCount(radiusId2Mm);
-  d1_mm = ((float)raw1) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
-  d2_mm = ((float)raw2) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
+  d1_mm = raw_d1_mm;
+  d2_mm = raw_d2_mm;
 
   Encode_App_AuxToBody(d1_mm, d2_mm, &dx_body_mm, &dy_body_mm);
 
@@ -671,7 +802,7 @@ void Encode_App_TaskStep(void)
     vel_y_mms = 0.0f;
     acc_y_mms2 = 0.0f;
   }
-  slip_flag = Encode_App_EvalSlip(acc_x_mms2, acc_y_mms2, vel_x_mms, vel_y_mms);
+  slip_flag = Encode_App_EvalSlip(slip_acc_x_mms2, slip_acc_y_mms2, slip_vel_x_mms, slip_vel_y_mms);
 
 #if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
   if (snapshot.slip_flag != 0U)
@@ -701,12 +832,20 @@ void Encode_App_TaskStep(void)
   encodeState.vel_body_y_mms = vel_y_mms;
   encodeState.acc_body_x_mms2 = acc_x_mms2;
   encodeState.acc_body_y_mms2 = acc_y_mms2;
+  encodeState.slip_delta_body_x_mm = slip_dx_body_mm;
+  encodeState.slip_delta_body_y_mm = slip_dy_body_mm;
+  encodeState.slip_vel_body_x_mms = slip_vel_x_mms;
+  encodeState.slip_vel_body_y_mms = slip_vel_y_mms;
+  encodeState.slip_acc_body_x_mms2 = slip_acc_x_mms2;
+  encodeState.slip_acc_body_y_mms2 = slip_acc_y_mms2;
   encodeState.slip_flag = slip_flag;
   encodeState.static_lock_active = (uint8_t)((static_lock_active_x != 0U) || (static_lock_active_y != 0U));
   encodeState.static_lock_count = (staticLockCount[0] > staticLockCount[1]) ? staticLockCount[0] : staticLockCount[1];
   encodeState.static_unlock_count = (staticUnlockCount[0] > staticUnlockCount[1]) ? staticUnlockCount[0] : staticUnlockCount[1];
   prevVelXMms = vel_x_mms;
   prevVelYMms = vel_y_mms;
+  prevSlipVelXMms = slip_vel_x_mms;
+  prevSlipVelYMms = slip_vel_y_mms;
 
   if (encodeStateMutex != NULL)
   {
@@ -744,6 +883,8 @@ void Encode_App_ResetPosition(void)
   posBodyYMm = 0.0f;
   prevVelXMms = 0.0f;
   prevVelYMms = 0.0f;
+  prevSlipVelXMms = 0.0f;
+  prevSlipVelYMms = 0.0f;
   encodeState.pos_body_x_mm = 0.0f;
   encodeState.pos_body_y_mm = 0.0f;
   encodeState.pos_world_x_mm = 0.0f;
@@ -756,6 +897,8 @@ void Encode_App_ResetPosition(void)
   staticLockCount[1] = 0U;
   staticUnlockCount[0] = 0U;
   staticUnlockCount[1] = 0U;
+  Encode_App_ResetStaticWindow(0U);
+  Encode_App_ResetStaticWindow(1U);
 
   if (encodeStateMutex != NULL)
   {

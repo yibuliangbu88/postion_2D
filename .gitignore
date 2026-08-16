@@ -34,3 +34,40 @@ docs/*.xdv
 
 # Temp files
 tmp_*.txt
+
+# General embedded build outputs
+**/obj/
+**/obj_codex/
+**/Debug/
+**/Release/
+**/Objects/
+**/Listings/
+**/*.o
+**/*.d
+**/*.crf
+**/*.axf
+**/*.elf
+**/*.bin
+**/*.hex
+**/*.map
+**/*.lnp
+**/*.dep
+**/*.iex
+**/*.lst
+**/*.build_log.htm
+**/build*.log
+
+# IDE and local workspace state
+**/.mrs/
+**/.easyeda/
+**/.vscode/settings.json
+**/*.uvguix.*
+**/*.uvoptx
+
+# Office locks and agent backups
+**/~$*
+.codex_backups/
+
+# Local thesis documents and presentation assets
+/docs/
+

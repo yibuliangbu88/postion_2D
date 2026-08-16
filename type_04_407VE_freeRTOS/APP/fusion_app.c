@@ -183,10 +183,10 @@ void Fusion_App_TaskStep(void)
                       (lidar_state.filtered_distance_mm > (float)lidar_state.max_hold_height_mm))) ? 1U : 0U;
 
   s_slip_enc_vx_lpf_mms = Fusion_App_LpfUpdate(s_slip_enc_vx_lpf_mms,
-                                               enc_state.vel_body_x_mms,
+                                               enc_state.slip_vel_body_x_mms,
                                                FUSION_APP_SLIP_ENC_LPF_ALPHA);
   s_slip_enc_vy_lpf_mms = Fusion_App_LpfUpdate(s_slip_enc_vy_lpf_mms,
-                                               enc_state.vel_body_y_mms,
+                                               enc_state.slip_vel_body_y_mms,
                                                FUSION_APP_SLIP_ENC_LPF_ALPHA);
   s_slip_imu_vx_lpf_mms = Fusion_App_LpfUpdate(s_slip_imu_vx_lpf_mms,
                                                imu_state.imu_vel_body_x_mms * FUSION_APP_IMU_VEL_COMPARE_SCALE_X,
@@ -362,8 +362,8 @@ void Fusion_App_TaskStep(void)
   clamp_y_active = (uint8_t)((tof_hold_active != 0U) ||
                              (slip_y_active != 0U));
 
-  fused_dx_mm = enc_state.delta_body_x_mm;
-  fused_dy_mm = enc_state.delta_body_y_mm;
+  fused_dx_mm = enc_state.delta_body_x_mm * encoder_weight;
+  fused_dy_mm = enc_state.delta_body_y_mm * encoder_weight;
 
   if (clamp_x_active != 0U)
   {
