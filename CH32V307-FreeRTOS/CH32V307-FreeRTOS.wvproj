@@ -135,7 +135,6 @@
 					},
 					"includes": {
 						"include_paths": [
-							"${project}/Debug",
 							"${project}/Core",
 							"${project}/User",
 							"${project}/User/Compat",

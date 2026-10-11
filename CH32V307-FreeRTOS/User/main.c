@@ -8,6 +8,7 @@
 #include "fusion_app.h"
 #include "lidar_app.h"
 #include "message_app.h"
+#include "led_status.h"
 #include <stdio.h>
 
 volatile uint32_t g_app_create_tasks_enter = 0U;
@@ -32,6 +33,7 @@ TaskHandle_t g_task_handle_encode = NULL;
 TaskHandle_t g_task_handle_fusion = NULL;
 TaskHandle_t g_task_handle_message = NULL;
 TaskHandle_t g_task_handle_background = NULL;
+TaskHandle_t g_task_handle_led = NULL;
 
 static void App_BackgroundTask(void *argument)
 {
@@ -89,6 +91,12 @@ static void App_CreateTasks(void)
     Hardware_Uart1RawWrite("TASK FAIL background\r\n");
   }
 
+  ret = xTaskCreate(LedStatus_Task, "led", 256U, NULL, 1U, &g_task_handle_led);
+  if (ret != pdPASS)
+  {
+    Hardware_Uart1RawWrite("TASK FAIL led\r\n");
+  }
+
   g_app_create_tasks_exit++;
 }
 
@@ -111,6 +119,7 @@ int main(void)
   g_flash_ram_code_mode = (g_flash_obr_raw & FLASH_OBR_RAM_CODE_MOD) >> 8U;
 
   Board_GpioInit();
+  LedStatus_Init();
   Board_Spi1Init();
   Board_Spi2Init();
   Board_Usart1Init();
@@ -148,6 +157,7 @@ int main(void)
          (unsigned long)SystemCoreClock);
 
   App_CreateTasks();
+  LedStatus_Start();
   vTaskStartScheduler();
 
   while (1)

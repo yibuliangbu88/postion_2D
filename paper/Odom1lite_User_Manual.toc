@@ -1,0 +1,18 @@
+\contentsline {section}{\numberline {1}版本记录}{2}{section.1}%
+\contentsline {section}{\numberline {2}产品用途}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}产品基本参数}{3}{subsection.2.1}%
+\contentsline {section}{\numberline {3}使用前检查}{3}{section.3}%
+\contentsline {section}{\numberline {4}安装}{3}{section.4}%
+\contentsline {subsection}{\numberline {4.1}机械安装}{3}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}电气连接}{5}{subsection.4.2}%
+\contentsline {section}{\numberline {5}首次启用}{5}{section.5}%
+\contentsline {section}{\numberline {6}日常使用}{5}{section.6}%
+\contentsline {subsection}{\numberline {6.1}启动}{5}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}运行}{5}{subsection.6.2}%
+\contentsline {section}{\numberline {7}用户通信与 PC 端上位机}{6}{section.7}%
+\contentsline {section}{\numberline {8}用户数据帧}{6}{section.8}%
+\contentsline {subsection}{\numberline {8.1}遥测帧}{6}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}配置命令帧}{7}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}应答帧与状态帧}{8}{subsection.8.3}%
+\contentsline {section}{\numberline {9}维护与故障处理}{9}{section.9}%
+\contentsline {section}{\numberline {10}交付信息}{9}{section.10}%

@@ -1,0 +1,246 @@
+% !TEX program = xelatex
+\documentclass[UTF8,a4paper,11pt]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=22mm,right=22mm]{geometry}
+\usepackage{booktabs,longtable,tabularx,array,xcolor,fancyhdr,graphicx,float,hyperref,enumitem,listings,tocloft}
+\definecolor{OdomBlue}{HTML}{17365D}
+\definecolor{OdomLight}{HTML}{EAF2F8}
+\ctexset{section/format=\raggedright\zihao{3}\bfseries\color{OdomBlue},subsection/format=\raggedright\zihao{4}\bfseries\color{OdomBlue}}
+\hypersetup{colorlinks=true,linkcolor=OdomBlue,pdftitle={Odom1\_lite使用说明书}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{Odom1\_lite 使用说明书}\fancyhead[R]{版本 1.1}\fancyfoot[C]{\thepage}
+\setlength{\parindent}{2em}\setlength{\parskip}{0.35em}\linespread{1.2}
+\renewcommand{\contentsname}{目录}
+\renewcommand{\cfttoctitlefont}{\hfill\color{OdomBlue}\zihao{3}\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\vspace{1em}}
+\setlength{\cftbeforesecskip}{4pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\setlength{\cftsecindent}{0pt}
+\setlength{\cftsecnumwidth}{2.4em}
+\setlength{\cftsubsecindent}{2.4em}
+\setlength{\cftsubsecnumwidth}{3.2em}
+\renewcommand{\cftsecfont}{\color{OdomBlue}\bfseries}
+\renewcommand{\cftsecpagefont}{\color{OdomBlue}\bfseries}
+\renewcommand{\cftsubsecfont}{\normalsize}
+\renewcommand{\cftsubsecpagefont}{\normalsize}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\cftdotfill{\cftdotsep}}
+\newcommand{\note}[1]{\begin{center}\colorbox{OdomLight}{\parbox{0.9\textwidth}{\textbf{注意：}#1}}\end{center}}
+\title{\bfseries\color{OdomBlue}\zihao{1}Odom1\_lite 使用说明书\\[3mm]\large 移动设备平面运动测量产品}
+\author{一步}
+\date{2026 年 9 月 8 日\quad 版本 V1.1}
+\begin{document}
+\begin{titlepage}
+\newgeometry{margin=0pt}
+\begin{center}
+\vspace*{12mm}
+{\bfseries\color{OdomBlue}\zihao{1}Odom1\_lite 使用说明书\\[3mm]\large 移动设备平面运动测量产品\\[5mm]\normalsize 本产品由一步个人独立完成\\[2mm]2026 年 9 月\par}
+\vspace{10mm}
+\includegraphics[width=0.92\paperwidth,height=0.49\paperheight,keepaspectratio]{product_odin1lite.png}\par
+\vspace{40mm}
+\begin{tabularx}{0.82\paperwidth}{>{\bfseries}p{0.24\paperwidth}X}\toprule
+产品名称 & Odom1\_lite\\
+开发主体 & 个人完成\\
+产品用途 & 为移动设备提供平面位置、航向、速度和行驶距离数据\\
+交付形式 & 整机交付，按随附线束和接口使用\\
+\bottomrule\end{tabularx}
+\vspace{5mm}
+\end{center}
+\restoregeometry
+\end{titlepage}
+\clearpage
+\tableofcontents\clearpage
+
+\section{版本记录}
+\small
+\begin{longtable}{p{0.10\textwidth}p{0.13\textwidth}p{0.30\textwidth}p{0.12\textwidth}p{0.12\textwidth}}
+\caption{说明书版本记录}\\\toprule
+版本 & 日期 & 修改摘要 & 撰写 & 审查\\\midrule
+1.0 & 2026-08 & 建立 Odom1\_lite 使用说明书 & 一步 & 一步\\
+1.1 & 2026-09 & 增加具体通信指令与通讯协议 & 一步 & 一步\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section{产品用途}
+Odom1\_lite 用于移动设备的平面运动测量，可部署于移动机器人、移动底盘、巡检设备和实验平台，为定位、导航、轨迹复现和闭环运动控制提供连续数据。设备通过双轮里程计和角速度信息计算运动状态，高频持续输出全局 X、Y 位置、航向角、车体速度、车体加速度。\par
+\vspace{15mm}
+\begin{figure}[H]\centering\includegraphics[width=0.88\textwidth]{product_odin1lite.png}\caption{Odom1\_lite 产品外观图}\label{fig:odom-product}\end{figure}
+
+\clearpage
+\subsection{产品基本参数}
+\small
+\begin{longtable}{p{0.22\textwidth}p{0.16\textwidth}p{0.11\textwidth}p{0.12\textwidth}p{0.11\textwidth}p{0.10\textwidth}}
+\caption{Odom1\_lite 产品基本参数}\\\toprule
+参数 & 条件 & 最小值 & 典型值 & 最大值 & 单位\\\midrule
+供电电压 & 正常供电 & 4.8 & 5 & 5.2 & V\\
+通讯波特率 & 出厂设置 & -- & 921600 & -- & bps\\
+数据上报频率 & 正常运行 & 10 & 50 & 500 & Hz\\
+轮径 Dia & 出厂配置 & 40.0 & 48 & 55.0 & mm\\
+上电校准时长 & 启动后静止校准 & -- & 2 & -- & s\\
+角速度量程 & 默认环境 & -- & $\pm 100$ & -- & °/s\\
+角速度分辨率 & 默认环境 & -- & 0.0055 & -- & °/s\\
+静止角度漂移 & 26 °C & -- & 1.2 & -- & °/h\\
+零偏稳定性 & 26 °C & -- & 5 & -- & °/h\\
+多圈累计角度误差 & 旋转5圈 & -- & 0.5 & -- & °/5r\\
+里程计分辨率 & 出厂设置 & -- & 0.0185 & -- & mm\\
+建议运行温度 & 连续运行 & 10 & 25 & 50 & °C\\
+建议运行湿度 & 无凝露 & 10 & 50 & 90 & \%RH\\
+直线平移误差 & 平移 5 m & -- & $\pm 5$ & -- & mm\\
+输出位置 & 世界坐标系 & -- & X、Y & -- & mm\\
+输出航向 & 航向测量 & -- & yaw、gyro & -- & °、°/s\\
+输出速度 & 机体坐标系 & -- & Vx、Vy & -- & mm/s\\
+输出加速度 & 机体坐标系 & -- & Ax、Ay & -- & mm/s\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section{使用前检查}
+运行前确认产品外观、轮面、轮组预压、紧固件、线缆连接可靠且连接器状态正常；产品按整机交付使用，无需打开外壳或进行内部操作。
+
+\section{安装}
+\subsection{机械安装}
+将 Odom1\_lite 整机固定在设备刚性安装平面上，保持平面与地面平行，使测量轮在整个运行范围内稳定接触地面，确认运动范围内无干涉。\par
+安装平面尽量保证平整光滑，且相对运动平面保持水平，避免倾斜、凸起或凹陷。安装时应避免受力过大，防止外壳变形或轮组损坏。使用M3、深度不超过6mm的螺丝固定
+\begin{figure}[H]\centering\includegraphics[width=0.88\textwidth]{hole_position.png}\caption{Odom1\_lite 安装孔位示意}\label{fig:odom-mechanical}\end{figure}
+Odom1\_lite的几何中心为图中红色圆圈所示位置，使用时需要将底盘中心与Odom1\_lite几何中心在Z轴上重合，蓝色箭头为机体坐标系X轴正方向，绿色为机体坐标系Y轴正方向
+\begin{figure}[H]\centering\includegraphics[width=0.78\textwidth,height=0.38\textheight,keepaspectratio]{xy.png}\caption{Odom1\_lite 里程计坐标轴示意}\label{fig:odom-coordinate}\end{figure}
+\subsection{电气连接}
+Odom1\_lite数据串行输出口如图放置时从上往下看，左起依次是“RX、TX、GND、5V”，对应绿、黄、黑、红四个颜色框。数据接口采用GH1.25 4P
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.47\textwidth,height=0.30\textheight,keepaspectratio]{GH125_4p.png}\hfill
+\includegraphics[width=0.47\textwidth,height=0.30\textheight,keepaspectratio]{gh125_4p_front.png}
+\caption{GH1.25 4P 通信接口及插座方向示意}\label{fig:odom-electrical}
+\end{figure}
+
+\section{首次启用}
+\begin{enumerate}[leftmargin=2.5em]
+\item 确认设备安装、供电、通信和轮面状态正常。
+\item 设备静止上电，等待USER灯开始闪烁，表示设备正常运行，开始进行数据通讯。
+\item 使用单片机或 PC 端上位机通过连接串口输出口 默认参数 921600、8N1 连接，确认数据持续接收。
+\item 由单片机、PC 端上位机执行参数配置与位姿归零，将当前位置设为任务起点；默认上电位置为任务起点。在初始上电时刻，Odom1\_lite的机体坐标系与Odom1\_lite输出的世界坐标系一致。
+\end{enumerate}
+\note{接线前务必检查线序，确保连接正确；无反接保护，出现反接情况将可能导致设备损坏。}
+
+\section{日常使用}
+\subsection{启动}
+运行前清洁轮面，检查轮组预压、紧固件和线缆。设备静止上电后，等待设备初始化完成后再开始任务。设备应保持干燥，避免淋雨、冷凝水、长时间潮湿和阳光暴晒。
+\subsection{运行}
+运行时由用户单片机或 PC 端上位机读取位置、航向、速度、行驶距离和通信状态。设备出现数据停止刷新、轨迹异常或外观受潮时，应立刻停止任务并断电，联系售后处理。
+
+\section{用户通信与 PC 端上位机}
+Odom1\_lite 对外只提供 UART 通信接口，通信参数为 921600 bit/s、8 位数据位、1 位停止位、无校验、无流控。所有多字节整数均按小端字节序发送。
+
+PC 端上位机用于显示全局位置、航向、机体速度、机体加速度、轨迹和通信状态，并支持位姿清零、发送周期设置、编码器参数配置、状态读取和 CSV 数据记录。上位机文件和配套的里程计驱动文件会与本说明书一同提供，用户可以直接使用上位机通过USB转TTL串口模块进行调试，也可以将驱动文件移植到自己的单片机工程中。上位机使用USB转TTL串口模块连接时，应确认电平、供电、收发线序和串口参数均与设备正确连接。
+\begin{longtable}{p{0.30\textwidth}p{0.55\textwidth}}\caption{PC 端上位机常用功能}\\\toprule
+功能 & 作用\\\midrule
+连接设备 & 显示实时位置、航向、速度和通信状态\\
+位姿归零 & 将当前位置设为任务起点\\
+开始记录 & 保存运行轨迹和实时数据 CSV 文件\\
+停止记录 & 结束当前数据记录\\
+查看状态 & 查看接收帧数、连接状态和设备运行信息\\\bottomrule\end{longtable}
+
+\section{用户数据帧}
+V2 协议的通用帧由帧头、版本、类型、载荷长度、载荷、CRC16 和帧尾组成。帧头固定为 \texttt{AA 55}，版本固定为 \texttt{02}，帧尾固定为 \texttt{A5}。载荷长度表示从载荷首字节到 CRC 字段之前的字节数，总帧长等于载荷长度加 8。CRC16 的计算范围为版本字节、类型字节、载荷长度字节和全部载荷，不包含帧头、CRC 字段及帧尾。
+
+\begin{longtable}{p{0.17\textwidth}p{0.15\textwidth}p{0.18\textwidth}p{0.35\textwidth}}
+\caption{通用 UART 帧格式}\\\toprule
+字段 & 字节数 & 取值 & 说明\\\midrule
+帧头 & 2 & \texttt{AA 55} & 固定帧同步标志\\
+版本 & 1 & \texttt{02} & 当前协议版本\\
+类型 & 1 & \texttt{01}/\texttt{10}/\texttt{11}/\texttt{12} & 遥测、命令、应答、状态\\
+载荷长度 & 1 & 按帧类型确定 & 表示 CRC 前载荷的字节数\\
+载荷 & N & 按帧类型确定 & 所有多字节数据均为小端序\\
+CRC16 & 2 & 小端序 & CRC-16/CCITT-FALSE\\
+帧尾 & 1 & \texttt{A5} & 固定结束标志\\\bottomrule
+\end{longtable}
+
+\subsection{遥测帧}
+遥测帧的类型为 \texttt{0x01}，载荷长度为 30 字节，总长度为 38 字节。帧内位置、航向、机体速度和机体加速度均采用定点整数传输，接收端按照比例系数还原实际单位。
+\begin{longtable}{p{0.16\textwidth}p{0.14\textwidth}p{0.23\textwidth}p{0.31\textwidth}}
+\caption{遥测帧载荷字段}\\\toprule
+字段 & 字节位置 & 类型及换算 & 说明\\\midrule
+帧头 & 0--1 & \texttt{AA 55} & 固定帧同步标志\\
+版本 & 2 & \texttt{02} & 当前协议版本\\
+类型 & 3 & \texttt{01}/\texttt{10}/\texttt{11}/\texttt{12} & 遥测、命令、应答、状态\\
+载荷长度 & 4 & 按帧类型确定 & 表示 CRC 前载荷的字节数\\
+序号 & 5--6 & uint16，小端序 & 遥测帧递增序号\\
+全局 X & 7--10 & int32，小端序，原始值/100 & 单位 mm\\
+全局 Y & 11--14 & int32，小端序，原始值/100 & 单位 mm\\
+航向角 & 15--18 & int32，小端序，原始值/1000 & 单位 deg\\
+机体 Vx & 19--22 & int32，小端序，原始值/1000 & 单位 mm/s\\
+机体 Vy & 23--26 & int32，小端序，原始值/1000 & 单位 mm/s\\
+机体 Ax & 27--30 & int32，小端序，原始值/1000 & 单位 mm/s$^2$\\
+机体 Ay & 31--34 & int32，小端序，原始值/1000 & 单位 mm/s$^2$\\
+CRC16、帧尾 & 35--36 & CRC16 + \texttt{A5} & CRC 校验范围为 Byte 2--34\\
+帧尾  & 37 &  \texttt{A5}  & 帧尾
+\\\bottomrule
+\end{longtable}
+
+\subsection{配置命令帧}
+配置命令帧的类型为 \texttt{0x10}，载荷长度为 7 字节，总长度为 15 字节。命令序号由发送端产生，设备在 ACK 帧中原样返回；没有参数的命令将 VALUE 填为 0。
+\begin{longtable}{p{0.15\textwidth}p{0.14\textwidth}p{0.30\textwidth}p{0.25\textwidth}}
+\caption{配置命令帧载荷字段}\\\toprule
+字段 & 字节位置 & 类型 & 说明\\\midrule
+帧头 & 0--1 & \texttt{AA 55} & 固定帧同步标志\\
+版本 & 2 & \texttt{02} & 当前协议版本\\
+类型 & 3 & \texttt{01}/\texttt{10}/\texttt{11}/\texttt{12} & 遥测、命令、应答、状态\\
+载荷长度 & 4 & 按帧类型确定 & 表示 CRC 前载荷的字节数\\
+命令序号 & 5--6 & uint16，小端序 & 用于匹配 ACK\\
+命令编号 & 7 & uint8 & 见配置命令表\\
+参数值 & 8--11 & uint32，小端序 & 无参数命令填 0\\
+CRC16、帧尾 & 12--14 & CRC16 + \texttt{A5} & CRC 校验范围为 Byte 2--11\\\bottomrule
+\end{longtable}
+
+\begin{longtable}{p{0.13\textwidth}p{0.35\textwidth}p{0.42\textwidth}}
+\caption{配置命令编号及参数}\\\toprule
+编号 & 名称 & VALUE 定义\\\midrule
+\texttt{0x01} & COMM\_ENABLE & 0 关闭，1 开启\\
+\texttt{0x03}厕所 & SEND\_TIME & 发送周期，单位 ms\\
+\texttt{0x04} & IMU\_TEMP\_CTRL & bit31 为使能，bit15:0 为目标温度，单位 0.01 $^\circ$C\\
+\texttt{0x05} & GET\_STATUS & 填 0，读取状态\\
+\texttt{0x06} & IMU\_CALIB & 1 加速度计标定，2 陀螺仪标定\\
+\texttt{0x07} & IMU\_REBOOT & 填 0，重启 IMU\\
+\texttt{0x08} & IMU\_SAVE\_PARAM & 填 0，保存 IMU 参数\\
+\texttt{0x09} & MCU\_REBOOT & 填 0，重启主控\\
+\texttt{0x0A} & UART1\_FORCE\_TX & 0 关闭，1 开启\\
+\texttt{0x0B} & POSE\_TEST & 0 关闭，1 开启\\
+\texttt{0x0C}/\texttt{0x0D} & RECORD\_START/STOP & 填 0，开始或停止记录\\
+\texttt{0x0E} & POS\_CLEAR & 填 0，位姿清零\\
+\texttt{0x0F} & ENC\_WHEEL\_DIAMETER & 轮径，单位 mm\\
+\texttt{0x10} & TOF\_MAX\_HOLD\_HEIGHT & 最大保持高度，单位 mm\\
+\texttt{0x11}/\texttt{0x12} & PLANE\_DETECT/IGNORE & 0 关闭或恢复，1 开启或忽略\\
+\texttt{0x13} & ENC\_CALIB & 1 开始标定，2 清除标定\\
+\texttt{0x14} & ENC\_CAL\_USE & 0 停用，1 使用\\
+\texttt{0x15} & DEBUG\_TX & 0 关闭，1 开启\\\bottomrule
+\end{longtable}
+命令编号 \texttt{0x02} 为保留编号，当前 UART 固件不支持。固件只接受 V2 二进制配置帧，原有 ASCII 文本指令和旧版协议不再作为正式接口使用。
+
+\subsection{应答帧与状态帧}
+设备收到配置命令后返回类型为 \texttt{0x11} 的 ACK 帧，载荷长度为 8 字节，总长度为 16 字节，内容依次为命令序号、命令编号、执行状态和实际生效值。状态值 \texttt{0x00} 表示成功，\texttt{0x01} 表示参数错误，\texttt{0x02} 表示不支持，\texttt{0x03} 表示执行失败。
+
+收到 \texttt{GET\_STATUS} 命令后，设备发送类型为 \texttt{0x12} 的状态帧，再发送对应 ACK。状态帧载荷长度为 53 字节，总长度为 61 字节，包含当前通信开关、运行状态、发送周期、参数状态、配置序号以及 Flash 保存和读回状态等信息。状态帧中的序号用于对应本次状态请求，具体字段顺序以随附的通信协议文件为准。
+
+CRC16 采用 CRC-16/CCITT-FALSE，参数为多项式 \texttt{0x1021}、初值 \texttt{0xFFFF}、输入和输出均不反射、异或输出为 \texttt{0x0000}，发送时低字节在前。解析端应按照载荷长度计算总帧长，不能仅依据某个数据字节判断帧尾。
+
+Odom1\_lite提供基于立创天空星STM32F407开发板的基础例程与通用BSP驱动，具体见与用户手册一同交付的“stm32f407例程”与“bsp驱动文件”文件夹
+
+\section{维护与故障处理}
+使用期间尽量避免热插拔，热插拔产生的尖峰电压可能导致产品损坏
+使用干燥柔软的布清洁外部和轮面，设备存放时保持干燥、通风并避免暴晒。出现数据停止刷新、位置跳变、通信中断或进水受潮时，立即停止任务并断电，联系供货方处理。
+\begin{longtable}{p{0.30\textwidth}p{0.55\textwidth}}
+\caption{常见现象与处理}\\\toprule
+现象 & 处理方法\\\midrule
+USER状态灯上电初始化期间熄灭 & 属正常状态；初始化完成后观察状态灯显示，若长时间保持熄灭，检查设备供电、启动状态及固件运行情况\\
+USER状态灯正常工作时呼吸闪烁 & 表示磁编码器与IMU数据正常，设备处于运行状态\\
+USER状态灯快速闪烁 & 磁编码器未检测到有效数据；检查编码器供电、磁铁与传感器间隙、SPI连接及传感器安装状态\\
+USER状态灯慢速闪烁 & IMU未收到有效数据；检查IMU供电、串口接线、波特率及串口配置\\
+USER状态灯常亮 & IMU数据全零或数据帧格式异常；检查IMU输出内容、帧头帧尾、校验和及串口通信质量\\
+PC 端上位机无数据 & 检查 TTL波特率、8N1 参数、帧头和 CRC 设置\\
+位置或速度不刷新 & 检查两侧测量轮接地、轮面清洁和连接器锁止状态\\
+\bottomrule
+\end{longtable}
+
+
+\section{交付信息}
+Odom1\_lite 以整机形式交付，随附本说明书、PC 端上位机文件、里程计驱动文件、通信协议文件和配套线束。上位机用于设备连接、数据查看、轨迹显示、参数配置和数据记录；里程计驱动用于用户单片机接收遥测数据、解析应答与状态帧，并发送二进制配置命令。说明书只对协议结构和字段含义进行说明，具体的软件调用方式以随附文件中的接口说明为准。请保存产品编号、固件版本和交付资料，具体售后服务信息与资料纠正请联系tyj123789@foxmail.com。
+\end{document}

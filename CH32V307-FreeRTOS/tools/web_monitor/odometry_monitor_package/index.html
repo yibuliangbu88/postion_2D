@@ -1,0 +1,49 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CH32V307 | Odometry Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">O</span><div><div class="eyebrow">CH32V307 / UART TELEMETRY</div><h1>Odometry Monitor</h1></div></div>
+      <div class="connection"><span id="dot" class="dot"></span><span id="connectionState">未连接</span><button id="connectBtn" class="primary">连接串口</button></div>
+    </header>
+    <section class="toolbar panel">
+      <div class="field"><label>波特率</label><select id="baud"><option>115200</option><option>230400</option><option>460800</option><option selected>921600</option></select></div>
+      <div class="field"><label>发送周期</label><input id="sendTime" value="20" inputmode="numeric"><span class="suffix">ms</span></div>
+      <button id="setTime" class="secondary">应用周期</button><button id="statusBtn" class="ghost">读取状态</button><span class="hint">V2 binary only · complete HEX frame · CRC16</span>
+    </section>
+    <section class="metrics">
+      <article class="metric cyan"><span>GLOBAL X</span><strong id="xValue">0.00</strong><small>mm</small></article>
+      <article class="metric lime"><span>GLOBAL Y</span><strong id="yValue">0.00</strong><small>mm</small></article>
+      <article class="metric orange"><span>YAW</span><strong id="yawValue">0.00</strong><small>deg</small></article>
+      <article class="metric violet"><span>LINK</span><strong id="rateValue">0.0</strong><small>Hz</small></article><article class="metric cyan"><span>ENC BODY VX</span><strong id="velXValue">0.000</strong><small>mm/s</small></article><article class="metric lime"><span>ENC BODY VY</span><strong id="velYValue">0.000</strong><small>mm/s</small></article><article class="metric orange"><span>ENC BODY AX</span><strong id="accXValue">0.000</strong><small>mm/s2</small></article><article class="metric violet"><span>ENC BODY AY</span><strong id="accYValue">0.000</strong><small>mm/s2</small></article>
+    </section>
+    <section class="grid">
+      <article class="panel plot-panel"><div class="panel-head"><div><div class="eyebrow">WORLD FRAME</div><h2>Position trajectory</h2></div><button id="clearBtn" class="ghost">清空轨迹</button></div><canvas id="plot"></canvas><div class="legend"><span><i class="legend-dot"></i> global XY path</span><span><b style="color:var(--orange)">+X</b> <b style="color:var(--lime)">+Y</b> body frame</span><span id="rangeText">range 100 mm</span></div></article>
+      <aside class="side">
+        <article class="panel yaw-panel"><div class="panel-head"><div><div class="eyebrow">ORIENTATION</div><h2>Heading</h2></div></div><div class="compass"><div class="compass-ring"><div id="needle" class="needle"></div><span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span></div></div></article>
+        <article class="panel command-panel"><div class="panel-head"><div><div class="eyebrow">BINARY DEVICE CONTROL</div><h2>HEX Configuration</h2></div></div><div class="command-row"><input id="command" value="AA 55 02 10 07 01 00 05 00 00 00 00 63 30 A5" spellcheck="false" aria-label="完整HEX命令帧"><button id="sendBtn" class="primary">发送 HEX</button></div><div class="quick"><button data-cmd="5" data-value="0" data-label="GET STATUS">读取状态</button><button data-cmd="3" data-value="20" data-label="SEND_TIME 20 ms">20 ms</button><button data-cmd="1" data-value="1" data-label="COMM ON">COMM ON</button><button data-cmd="1" data-value="0" data-label="COMM OFF">COMM OFF</button><button data-cmd="14" data-value="0" data-label="POS_CLEAR">位置清零</button><button data-cmd="9" data-value="0" data-label="MCU_REBOOT">MCU重启</button><button data-cmd="10" data-value="1" data-label="UART1 TX ON">UART输出开</button><button data-cmd="10" data-value="0" data-label="UART1 TX OFF">UART输出关</button><button data-cmd="21" data-value="1" data-label="DEBUG TX ON">调试开</button><button data-cmd="21" data-value="0" data-label="DEBUG TX OFF">调试关</button><button data-cmd="17" data-value="1" data-label="PLANE DET ON">平面检测开</button><button data-cmd="17" data-value="0" data-label="PLANE DET OFF">平面检测关</button><button data-cmd="18" data-value="1" data-label="PLANE IGNORE ON">忽略平面</button><button data-cmd="18" data-value="0" data-label="PLANE IGNORE OFF">恢复平面</button><button data-cmd="11" data-value="1" data-label="POSE TEST ON">位姿测试开</button><button data-cmd="11" data-value="0" data-label="POSE TEST OFF">位姿测试关</button><button data-cmd="12" data-value="0" data-label="RECORD START">记录开</button><button data-cmd="13" data-value="0" data-label="RECORD STOP">记录关</button><button data-cmd="19" data-value="1" data-label="ENC CAL START">编码器标定</button><button data-cmd="19" data-value="2" data-label="ENC CAL CLEAR">清除标定</button><button data-cmd="20" data-value="1" data-label="ENC CAL USE ON">使用标定</button><button data-cmd="20" data-value="0" data-label="ENC CAL USE OFF">停用标定</button><button data-cmd="6" data-value="1" data-label="IMU CAL ACC">IMU加速度标定</button><button data-cmd="6" data-value="2" data-label="IMU CAL GYRO">IMU陀螺标定</button><button data-cmd="7" data-value="0" data-label="IMU REBOOT">IMU重启</button><button data-cmd="8" data-value="0" data-label="IMU SAVE">保存IMU参数</button></div></article>
+      </aside>
+    </section>
+    <section class="bottom-grid">
+      <article class="panel log-panel"><div class="panel-head"><div><div class="eyebrow">BINARY RESPONSES</div><h2>Device log</h2></div><button id="clearLog" class="ghost">清除</button></div><pre id="log">等待设备应答…</pre></article>
+      <article class="panel stats-panel"><div class="panel-head"><div><div class="eyebrow">PROTOCOL HEALTH</div><h2>Link statistics</h2></div></div><div class="stat"><span>Valid frames</span><b id="frames">0</b></div><div class="stat"><span>CRC errors</span><b id="crcErrors">0</b></div><div class="stat"><span>Sync errors</span><b id="syncErrors">0</b></div><div class="stat"><span>Sequence</span><b id="sequence">0</b></div><div class="stat"><span>Dropped frames</span><b id="droppedFrames">0</b></div><div class="stat"><span>CSV points</span><b id="points">0</b></div><div class="stat"><span>Flash sequence</span><b id="cfgSequence">0</b></div><div class="stat"><span>Flash writable</span><b id="cfgWritable">--</b></div><div class="stat"><span>Flash save failures</span><b id="cfgSaveFail">0</b></div><button id="csvBtn" class="secondary wide">开始记录 CSV</button></article>
+    </section>
+    <footer>Protocol: <code>V2 | telemetry + HEX command + ACK/status | CRC16</code><span id="support">Web Serial 未检测</span></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+

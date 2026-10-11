@@ -1,4 +1,4 @@
-#include "board_native.h"
+﻿#include "board_native.h"
 #include "app_build_config.h"
 #include "yb_imu.h"
 #include "debug.h"
@@ -235,6 +235,8 @@ static void Hardware_GPIO_Init(void)
   GPIO_SetBits(GPIOA, GPIO_Pin_4);
 
   gpio.GPIO_Pin = GPIO_Pin_12;
+  gpio.GPIO_Mode = GPIO_Mode_Out_PP;
+  gpio.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOB, &gpio);
   GPIO_SetBits(GPIOB, GPIO_Pin_12);
 
@@ -262,6 +264,14 @@ static void Hardware_GPIO_Init(void)
 void Board_GpioInit(void)
 {
   Hardware_GPIO_Init();
+
+  /* PB11: 状态指示灯，高电平点亮；该引脚不再作为 I2C2_SDA 使用。 */
+  GPIO_InitTypeDef led_gpio;
+  led_gpio.GPIO_Pin = GPIO_Pin_11;
+  led_gpio.GPIO_Speed = GPIO_Speed_50MHz;
+  led_gpio.GPIO_Mode = GPIO_Mode_Out_PP;
+  GPIO_Init(GPIOB, &led_gpio);
+  GPIO_ResetBits(GPIOB, GPIO_Pin_11);
 }
 
 void Board_Spi1Init(void)
@@ -300,7 +310,7 @@ static void Board_UsartInit(USART_TypeDef *uart, uint32_t baudrate)
 
 void Board_Usart1Init(void)
 {
-  Board_UsartInit(USART1, 115200U);
+  Board_UsartInit(USART1, APP_MESSAGE_UART1_BAUDRATE);
   NVIC_SetPriority(USART1_IRQn, 0xE0);
   NVIC_EnableIRQ(USART1_IRQn);
 }
@@ -596,7 +606,58 @@ void USART1_IRQHandler(void)
     g_usart1_rx_byte_count++;
     g_usart1_last_rx_tick = (uint32_t)xTaskGetTickCountFromISR();
 
-    if ((byte == (uint8_t)'\r') || (byte == (uint8_t)'\n'))
+    /* V2 binary frames start with AA 55 and use Byte 4 as payload length. */
+    if (((g_usart1_rx_line_len == 0U) && (byte == 0xAAU)) ||
+        ((g_usart1_rx_line_len > 0U) && (g_usart1_rx_line[0] == 0xAAU)))
+    {
+      uint16_t expected_len = 0U;
+
+      if (g_usart1_rx_line_len < (uint16_t)sizeof(g_usart1_rx_line))
+      {
+        g_usart1_rx_line[g_usart1_rx_line_len++] = byte;
+      }
+      else
+      {
+        g_usart1_rx_line_len = 0U;
+        g_usart1_rx_overflow_count++;
+      }
+
+      if ((g_usart1_rx_line_len >= 2U) && (g_usart1_rx_line[1] != 0x55U))
+      {
+        /* A false 0xAA start must not hold the receiver in binary mode. */
+        g_usart1_rx_line_len = 0U;
+        g_usart1_rx_overflow_count++;
+      }
+      else if (g_usart1_rx_line_len >= 5U)
+      {
+        expected_len = (uint16_t)g_usart1_rx_line[4] + 8U;
+        if ((expected_len < 8U) || (expected_len > (uint16_t)sizeof(g_usart1_rx_line)))
+        {
+          g_usart1_rx_line_len = 0U;
+          g_usart1_rx_overflow_count++;
+        }
+        else if (g_usart1_rx_line_len == expected_len)
+        {
+          if (g_usart1_ready_line_len == 0U)
+          {
+            memcpy(g_usart1_ready_line, g_usart1_rx_line, expected_len);
+            g_usart1_ready_line_len = expected_len;
+            g_usart1_rx_line_count++;
+          }
+          else
+          {
+            g_usart1_rx_overflow_count++;
+          }
+          g_usart1_rx_line_len = 0U;
+        }
+        else if (g_usart1_rx_line_len > expected_len)
+        {
+          g_usart1_rx_line_len = 0U;
+          g_usart1_rx_overflow_count++;
+        }
+      }
+    }
+    else if ((byte == (uint8_t)'\r') || (byte == (uint8_t)'\n'))
     {
       if (g_usart1_rx_line_len > 0U)
       {

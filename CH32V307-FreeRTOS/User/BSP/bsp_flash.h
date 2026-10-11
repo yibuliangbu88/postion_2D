@@ -4,8 +4,10 @@
 #include "app_platform.h"
 #include <stdint.h>
 
-#define BSP_FLASH_START_ADDR (0x0802F000U)
-#define BSP_FLASH_END_ADDR   (0x0802FFFFU)
+#define BSP_FLASH_START_ADDR (0x0801E000U)
+#define BSP_FLASH_END_ADDR   (0x0801EFFFU)
+#define BSP_FLASH_PAGE_SIZE  (0x00001000U)
+#define BSP_FLASH_ERASED_WORD (0xE339E339U)
 
 extern volatile uint32_t g_bsp_flash_erase_try_count;
 extern volatile uint32_t g_bsp_flash_erase_ok_count;
@@ -19,6 +21,7 @@ extern volatile uint32_t g_bsp_flash_last_data;
 extern volatile uint32_t g_bsp_flash_last_readback;
 
 uint8_t BSP_FLASH_IsAddrValid(uint32_t addr);
+uint8_t BSP_FLASH_IsWordErased(uint32_t word);
 app_status_t BSP_FLASH_EraseByAddr(uint32_t start_addr, uint32_t end_addr);
 app_status_t BSP_FLASH_WriteWord(uint32_t addr, uint32_t data);
 uint32_t BSP_FLASH_ReadWord(uint32_t addr);

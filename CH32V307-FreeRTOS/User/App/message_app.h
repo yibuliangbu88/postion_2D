@@ -9,176 +9,40 @@ extern "C" {
 #include "app_platform.h"
 
 
-/**
- * @brief ÏûÏ¢Ä£¿éÖ§³ÖµÄ¶ÔÍâÍ¨ĞÅÄ£Ê½¡£
- *
- * ËµÃ÷£º
- * 1. `UART` ±íÊ¾Ä¬ÈÏ´Ó´®¿Ú 1 ¶ÔÍâ·¢ËÍÊı¾İ£»
- * 2. `CAN` ±íÊ¾Í¨¹ıÍ¨ĞÅ CAN ×ÜÏß·¢ËÍ¿ØÖÆÓ¦´ğºÍÒ£²âÊı¾İ£»
- * 3. `USB` ±íÊ¾Í¨¹ı USB CDC Êä³ö£¬Í¬Ê±ÔÊĞíÍ¨¹ı CAN/UART ´¥·¢Ä£Ê½ÇĞ»»¡£
- */
-typedef enum
-{
-  MESSAGE_COMM_UART = 1U,
-  MESSAGE_COMM_CAN  = 2U,
-  MESSAGE_COMM_USB  = 3U
-} message_comm_mode_t;
+/* UART is the only external communication transport. */
+#define MESSAGE_COMM_UART              (1U)
 
-/**
- * @brief ÃüÁîÇëÇóµÄÀ´Ô´Í¨µÀ¡£
- *
- * ÓÃÓÚ±ê¼Çµ±Ç°ÇëÇóÊÇ´Ó USB¡¢UART »¹ÊÇ CAN ½øÈë£¬
- * ±ãÓÚºóĞø¾ö¶¨ ACK ´ÓÄÄÒ»Â··µ»Ø£¬ÒÔ¼°ÄÄĞ©ÃüÁîÔÊĞí¿çÁ´Â·Ö´ĞĞ¡£
- */
 typedef enum
 {
-  MESSAGE_SRC_UART = 1U,
-  MESSAGE_SRC_CAN  = 2U,
-  MESSAGE_SRC_USB  = 3U
+  MESSAGE_SRC_UART = 1U
 } message_comm_src_t;
 
-/*
- * CAN ¶Ë¿ÚÑ¡Ôñ¶¨Òå¡£
- * ÓÃÓÚÇø·Ö IMU ËùÔÚ CAN ¿ÚºÍ¶ÔÍâÍ¨ĞÅÊ¹ÓÃµÄ CAN ¿Ú£¬
- * ±ãÓÚÔÚ²»Í¬Ó²¼ş½ÓÏßÏÂÍ¨¹ıºêÇĞ»»¶ÔÓ¦¿ØÖÆÆ÷¡£
- */
-#define MESSAGE_APP_CAN_PORT_CAN1       (1U)
-#define MESSAGE_APP_CAN_PORT_CAN2       (2U)
-
-#ifndef MESSAGE_APP_CAN_PORT_IMU
-#define MESSAGE_APP_CAN_PORT_IMU        MESSAGE_APP_CAN_PORT_CAN1
-#endif
-
-#ifndef MESSAGE_APP_CAN_PORT_COMM
-#define MESSAGE_APP_CAN_PORT_COMM       MESSAGE_APP_CAN_PORT_CAN2
-#endif
-
-/*
- * ÏûÏ¢Ğ­ÒéÊ¹ÓÃµÄ±ê×¼ CAN Ö¡ ID¡£
- * `SWITCH_STDID` ÓÃÓÚÄ£Ê½ÇĞ»»ÃüÁî£»
- * `DATA_STDID` ÓÃÓÚ³£¹æÊı¾İÖ¡ºÍÓ¦´ğÖ¡¡£
- */
-#define MESSAGE_APP_CAN_SWITCH_STDID    (0x321U)
-#define MESSAGE_APP_CAN_DATA_STDID      (0x322U)
-
-/*
- * ÖÜÆÚ·¢ËÍÊ±¼äÅäÖÃ£¬µ¥Î» ms¡£
- * ÕâĞ©·¶Î§»áÍ¬Ê±ÓÃÓÚ UART/CAN/USB ÃüÁîÀïµÄ SEND_TIME ²ÎÊıĞ£Ñé¡£
- */
 #define MESSAGE_APP_SEND_TIME_DEFAULT_MS  (100U)
 #define MESSAGE_APP_SEND_TIME_MIN_MS      (1U)
 #define MESSAGE_APP_SEND_TIME_MAX_MS      (60000U)
+#define MESSAGE_APP_SW_VERSION_STR         ("V1.0.0")
 
-/* Èí¼ş°æ±¾×Ö·û´®£¬»á³öÏÖÔÚ×´Ì¬²éÑ¯ÓëÆô¶¯¹ã²¥Àï¡£ */
-#define MESSAGE_APP_SW_VERSION_STR        ("V1.0.0")
-
-/* »ñÈ¡ÉÏµç¼ÓÔØ³öµÄÆô¶¯Í¨ĞÅÄ£Ê½¡£ */
-message_comm_mode_t MessageApp_GetBootMode(void);
-
-/* »ñÈ¡µ±Ç°ÕıÔÚÉúĞ§µÄÍ¨ĞÅÄ£Ê½¡£ */
-message_comm_mode_t MessageApp_GetActiveMode(void);
-
-/* »ñÈ¡µ±Ç°ÖÜÆÚ·¢ËÍÊ±¼ä£¬µ¥Î» ms¡£ */
 uint32_t MessageApp_GetSendTimeMs(void);
-
-/*
- * »ñÈ¡×Ü·¢ËÍ¿ª¹Ø×´Ì¬¡£
- * ·µ»ØÖµËµÃ÷£º
- * 1 ±íÊ¾ÔÊĞí·¢ËÍÒ£²âºÍ ACK£»
- * 0 ±íÊ¾½ûÖ¹Ö÷¶¯·¢ËÍÊı¾İ¡£
- */
 uint8_t MessageApp_GetTxEnable(void);
-
-/* »ñÈ¡µ±Ç°Èí¼ş°æ±¾×Ö·û´®¡£ */
 const char *MessageApp_GetSwVersion(void);
 
-/* ³õÊ¼»¯ÏûÏ¢Ä£¿éÄÚ²¿×´Ì¬¡£ */
 void MessageApp_Init(void);
 void MessageApp_DefaultTask(void *argument);
 void MessageApp_Task(void *argument);
-
-/* ÔÚÖ÷Ïß³ÌÖĞ´¦Àí´ıÖ´ĞĞÇëÇóºÍÖÜÆÚ·¢ËÍÂß¼­¡£ */
 void MessageApp_Process(void);
 
-/*
- * ÇëÇóÇĞ»»Í¨ĞÅÄ£Ê½¡£
- * ×¢Òâ£º
- * Ä¿±êÄ£Ê½»á³ÉÎªĞÂµÄµ±Ç°ÓĞĞ§Ä£Ê½£¬
- * ²¢Ó°ÏìºóĞøÊı¾İÖ¡Ä¬ÈÏ´Ó UART/CAN ÄÄÒ»Â·Êä³ö¡£
- */
-void MessageApp_RequestMode(message_comm_mode_t target_mode, message_comm_src_t source);
-
-/*
- * ÉèÖÃ SEND_TIME£¬µ¥Î» ms£¬RAM ÖĞÁ¢¼´ÉúĞ§²¢Í¬²½±£´æµ½ Flash¡£
- * Èô Flash ±£´æÊ§°Ü£¬º¯Êı·µ»Ø APP_ERROR£¬µ«µ±Ç°ÔËĞĞÖÜÆÚÈÔ±£³ÖĞÂÖµ¡£
- */
+/* Persistent setters update runtime state only after Flash commit succeeds. */
 app_status_t MessageApp_SetSendTimeMsNextBoot(uint32_t send_time_ms);
-
-/*
- * ÉèÖÃ×Ü·¢ËÍ¿ª¹Ø£¬²¢°Ñ½á¹û³Ö¾Ã»¯µ½ Flash¡£
- * ¹Ø±Õºó£¬ÏûÏ¢Ä£¿é»áÍ£Ö¹Ö÷¶¯·¢ËÍÖÜÆÚÊı¾İºÍ´ó²¿·Ö ACK¡£
- */
 app_status_t MessageApp_SetTxEnable(uint8_t enable);
-
-/*
- * »ñÈ¡ UART1 Ç¿ÖÆ·¢ËÍ¿ª¹Ø¡£
- * 1 ±íÊ¾¼´Ê¹µ±Ç°Ä£Ê½²»ÊÇ UART£¬ÈÔÔÊĞí UART1 Êä³öµ÷ÊÔ/¹Û²âÊı¾İ£»
- * 0 ±íÊ¾¹Ø±Õ¸ÃÅÔÂ··¢ËÍ¡£
- */
 uint8_t MessageApp_GetUart1AlwaysTxEnable(void);
-
-/*
- * ÉèÖÃ UART1 Ç¿ÖÆ·¢ËÍ¿ª¹Ø¡£
- * ¸Ã¹¦ÄÜÖ÷ÒªÓÃÓÚµ÷ÊÔÁ´Â·ÅÔÂ·Êä³ö¡£
- */
 app_status_t MessageApp_SetUart1AlwaysTxEnable(uint8_t enable);
-
-/*
- * »ñÈ¡Î»×Ë²âÊÔÄ£Ê½¿ª¹Ø¡£
- * Î»×Ë²âÊÔ´ò¿ªºó£¬Íâ²¿ÃüÁî¿ÉÒÔÖ±½ÓÇåÁã»ò×¢Èë X/Y/Yaw µÈÎ»×ËÁ¿¡£
- */
 uint8_t MessageApp_GetPoseTestEnable(void);
-
-/* ÉèÖÃÎ»×Ë²âÊÔÄ£Ê½¿ª¹Ø¡£ */
 app_status_t MessageApp_SetPoseTestEnable(uint8_t enable);
 
-/* ´¦Àí UART ÊÕµ½µÄÒ»Ö¡ÍêÕûÏûÏ¢¡£ */
+/* Feed complete UART receive chunks into the V2 binary parser. */
 void MessageApp_OnUartRx(const uint8_t *data, uint16_t len);
 
-/* ´¦Àí USB ÊÕµ½µÄÒ»Ö¡ÍêÕûÏûÏ¢¡£ */
-void MessageApp_OnUsbRx(const uint8_t *data, uint16_t len);
-
-/* ´¦Àí CAN ÊÕµ½µÄÒ»Ö¡ÍêÕûÏûÏ¢¡£ */
-void MessageApp_OnCanRx(const app_can_rx_header_t *header, const uint8_t data[8]);
-
-/*
- * °´Ö¸¶¨Ä£Ê½·¢ËÍÒ»Ö¡Êı¾İ¡£
- * `mode` ¾ö¶¨×ß UART / CAN / USB ÄÄÌõÁ´Â·£»
- * `can_std_id` ½öÔÚ CAN ·¢ËÍÊ±×÷Îª±ê×¼Ö¡ ID Ê¹ÓÃ¡£
- */
-app_status_t MessageApp_SendFrame(message_comm_mode_t mode,
-                                       uint32_t can_std_id,
-                                       const uint8_t *data,
-                                       uint16_t len,
-                                       uint32_t timeout_ms);
-
-/*
- * °´µ±Ç°ÓĞĞ§Í¨ĞÅÄ£Ê½·¢ËÍÒ»Ö¡Êı¾İ¡£
- * ³£ÓÃÓÚ»Ø¸´ ACK »ò·¢ËÍµ±Ç°ÖÜÆÚ¹Û²âÊı¾İ¡£
- */
-app_status_t MessageApp_SendCurrentFrame(uint32_t can_std_id,
-                                              const uint8_t *data,
-                                              uint16_t len,
-                                              uint32_t timeout_ms);
-
-/*
- * UART ·¢ËÍµ÷ÊÔ¼ÆÊıÆ÷¡£
- * ÕâĞ©±äÁ¿¿ÉÒÔÖ±½ÓÔÚ Watch Àï¹Û²ì£¬°ïÖúÅĞ¶Ï£º
- * 1. ÊÇ·ñÕæÕı·¢Æğ¹ı·¢ËÍ£»
- * 2. ·¢ËÍÊÇ·ñ³É¹¦£»
- * 3. ×î½üÒ»´Î´íÎóÂëÊÇÊ²Ã´£»
- * 4. ×î½üÒ»´Î·¢ËÍ³¤¶ÈÊÇ¶àÉÙ¡£
- */
+/* UART transmission and Flash persistence diagnostics. */
 extern volatile uint32_t g_message_uart_tx_try_cnt;
 extern volatile uint32_t g_message_uart_tx_ok_cnt;
 extern volatile uint32_t g_message_uart_tx_fail_cnt;
@@ -186,8 +50,8 @@ extern volatile int32_t g_message_uart_tx_last_ret;
 extern volatile uint16_t g_message_uart_tx_last_len;
 
 /*
- * Flash ÅäÖÃĞ´Èë¹ı³ÌÖĞµÄµ÷ÊÔ¼ÆÊıÆ÷¡£
- * ÓÃÓÚÇø·ÖÖ±½Ó×·¼Ó±£´æ¡¢ÈÕÖ¾ÖØ½¨Ğ´ÈëÒÔ¼°×îÖÕÊ§°Ü´ÎÊı¡£
+ * Flash ï¿½ï¿½ï¿½ï¿½Ğ´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ĞµÄµï¿½ï¿½Ô¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+ * ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö±ï¿½ï¿½×·ï¿½Ó±ï¿½ï¿½æ¡¢ï¿½ï¿½Ö¾ï¿½Ø½ï¿½Ğ´ï¿½ï¿½ï¿½Ô¼ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ü´ï¿½ï¿½ï¿½ï¿½ï¿½
  */
 extern volatile uint32_t g_message_cfg_save_try_cnt;
 extern volatile uint32_t g_message_cfg_save_direct_ok_cnt;

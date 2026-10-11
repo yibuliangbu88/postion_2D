@@ -55,6 +55,8 @@ static float s_slip_enc_vx_base_mms = 0.0f;
 static float s_slip_enc_vy_base_mms = 0.0f;
 static float s_slip_imu_vx_base_mms = 0.0f;
 static float s_slip_imu_vy_base_mms = 0.0f;
+static float s_prev_yaw_deg = 0.0f;
+static uint8_t s_prev_yaw_valid = 0U;
 
 static float Fusion_App_AbsF(float value)
 {
@@ -99,6 +101,38 @@ static float Fusion_App_LpfUpdate(float prev_value, float input_value, float alp
   return prev_value + alpha * (input_value - prev_value);
 }
 
+
+static float Fusion_App_NormalizeYawDeg(float yaw_deg)
+{
+  while (yaw_deg >= 180.0f)
+  {
+    yaw_deg -= 360.0f;
+  }
+  while (yaw_deg < -180.0f)
+  {
+    yaw_deg += 360.0f;
+  }
+  return yaw_deg;
+}
+
+static float Fusion_App_GetYawMidDeg(float current_yaw_deg)
+{
+  float yaw_mid_deg;
+  float yaw_delta_deg;
+
+  current_yaw_deg = Fusion_App_NormalizeYawDeg(current_yaw_deg);
+  if (s_prev_yaw_valid == 0U)
+  {
+    s_prev_yaw_deg = current_yaw_deg;
+    s_prev_yaw_valid = 1U;
+    return current_yaw_deg;
+  }
+
+  yaw_delta_deg = Fusion_App_NormalizeYawDeg(current_yaw_deg - s_prev_yaw_deg);
+  yaw_mid_deg = Fusion_App_NormalizeYawDeg(s_prev_yaw_deg + 0.5f * yaw_delta_deg);
+  s_prev_yaw_deg = current_yaw_deg;
+  return yaw_mid_deg;
+}
 static void Fusion_App_ResetSlipDetector(void)
 {
   s_slip_x_latched = 0U;
@@ -133,6 +167,8 @@ void Fusion_App_Init(void)
   s_fused_pos_x_mm = 0.0f;
   s_fused_pos_y_mm = 0.0f;
   Fusion_App_ResetSlipDetector();
+  s_prev_yaw_deg = 0.0f;
+  s_prev_yaw_valid = 0U;
 
   if (fusionStateMutex != NULL)
   {
@@ -147,6 +183,14 @@ void Fusion_App_TaskStep(void)
   imu_app_state_t imu_state;
   float fused_dx_mm;
   float fused_dy_mm;
+  float fused_dx_world_mm;
+  float fused_dy_world_mm;
+  float yaw_mid_deg;
+  float yaw_mid_rad;
+  float cos_yaw;
+  float sin_yaw;
+  float enc_vel_world_x_mms;
+  float enc_vel_world_y_mms;
   float ground_raw_mm;
   float ground_filtered_mm;
   float enc_vel_cmp_x_mms;
@@ -186,15 +230,23 @@ void Fusion_App_TaskStep(void)
 
   fused_dx_mm = enc_state.delta_body_x_mm;
   fused_dy_mm = enc_state.delta_body_y_mm;
-  s_fused_pos_x_mm += fused_dx_mm;
-  s_fused_pos_y_mm += fused_dy_mm;
+  yaw_mid_deg = Fusion_App_GetYawMidDeg(imu_state.yaw_deg);
+  yaw_mid_rad = yaw_mid_deg * 0.0174532925199433f;
+  cos_yaw = cosf(yaw_mid_rad);
+  sin_yaw = sinf(yaw_mid_rad);
+  fused_dx_world_mm = (cos_yaw * fused_dx_mm) - (sin_yaw * fused_dy_mm);
+  fused_dy_world_mm = (sin_yaw * fused_dx_mm) + (cos_yaw * fused_dy_mm);
+  enc_vel_world_x_mms = (fused_dx_world_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  enc_vel_world_y_mms = (fused_dy_world_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  s_fused_pos_x_mm += fused_dx_world_mm;
+  s_fused_pos_y_mm += fused_dy_world_mm;
 
   if (fusionStateMutex != NULL)
   {
     (void)xSemaphoreTake(fusionStateMutex, portMAX_DELAY);
   }
 
-  /* Orientation is passthrough telemetry only and does not participate in planar fusion. */
+  /* Yaw rotates the window-filtered body displacement into the world frame. */
   fusionState.yaw_deg = imu_state.yaw_deg;
   fusionState.pitch_deg = imu_state.pitch_deg;
   fusionState.roll_deg = imu_state.roll_deg;
@@ -210,12 +262,12 @@ void Fusion_App_TaskStep(void)
   fusionState.terrain_scale = 1.0f;
   fusionState.delta_body_x_comp_mm = fused_dx_mm;
   fusionState.delta_body_y_comp_mm = fused_dy_mm;
-  fusionState.vel_world_x_enc_mms = enc_state.vel_body_x_mms;
-  fusionState.vel_world_y_enc_mms = enc_state.vel_body_y_mms;
+  fusionState.vel_world_x_enc_mms = enc_vel_world_x_mms;
+  fusionState.vel_world_y_enc_mms = enc_vel_world_y_mms;
   fusionState.vel_world_x_imu_mms = 0.0f;
   fusionState.vel_world_y_imu_mms = 0.0f;
-  fusionState.vel_world_x_fused_mms = enc_state.vel_body_x_mms;
-  fusionState.vel_world_y_fused_mms = enc_state.vel_body_y_mms;
+  fusionState.vel_world_x_fused_mms = enc_vel_world_x_mms;
+  fusionState.vel_world_y_fused_mms = enc_vel_world_y_mms;
   fusionState.vel_body_x_mms = enc_state.vel_body_x_mms;
   fusionState.vel_body_y_mms = enc_state.vel_body_y_mms;
   fusionState.pos_world_x_mm = s_fused_pos_x_mm;
@@ -241,6 +293,10 @@ void Fusion_App_TaskStep(void)
   Encode_App_GetState(&enc_state);
   Lidar_App_GetState(&lidar_state);
   IMU_App_GetState(&imu_state);
+  yaw_mid_deg = Fusion_App_GetYawMidDeg(imu_state.yaw_deg);
+  yaw_mid_rad = yaw_mid_deg * 0.0174532925199433f;
+  cos_yaw = cosf(yaw_mid_rad);
+  sin_yaw = sinf(yaw_mid_rad);
 
   tof_hold_active = ((lidar_state.hold_update_active != 0U) ||
                      ((lidar_state.valid != 0U) &&
@@ -439,8 +495,12 @@ void Fusion_App_TaskStep(void)
     fused_dy_mm = 0.0f;
   }
 
-  s_fused_pos_x_mm += fused_dx_mm;
-  s_fused_pos_y_mm += fused_dy_mm;
+  fused_dx_world_mm = (cos_yaw * fused_dx_mm) - (sin_yaw * fused_dy_mm);
+  fused_dy_world_mm = (sin_yaw * fused_dx_mm) + (cos_yaw * fused_dy_mm);
+  enc_vel_world_x_mms = (cos_yaw * enc_vel_cmp_x_mms) - (sin_yaw * enc_vel_cmp_y_mms);
+  enc_vel_world_y_mms = (sin_yaw * enc_vel_cmp_x_mms) + (cos_yaw * enc_vel_cmp_y_mms);
+  s_fused_pos_x_mm += fused_dx_world_mm;
+  s_fused_pos_y_mm += fused_dy_world_mm;
 
   ground_raw_mm = Fusion_App_ClampNonNegative((float)lidar_state.raw_distance_mm - FUSION_APP_HEIGHT_OFFSET_MM);
   ground_filtered_mm = Fusion_App_ClampNonNegative(lidar_state.filtered_distance_mm - FUSION_APP_HEIGHT_OFFSET_MM);
@@ -465,14 +525,14 @@ void Fusion_App_TaskStep(void)
   fusionState.terrain_scale = 1.0f;
   fusionState.delta_body_x_comp_mm = fused_dx_mm;
   fusionState.delta_body_y_comp_mm = fused_dy_mm;
-  fusionState.vel_world_x_enc_mms = enc_vel_cmp_x_mms;
-  fusionState.vel_world_y_enc_mms = enc_vel_cmp_y_mms;
-  fusionState.vel_world_x_imu_mms = imu_vel_cmp_x_mms;
-  fusionState.vel_world_y_imu_mms = imu_vel_cmp_y_mms;
-  fusionState.vel_world_x_fused_mms = (fused_dx_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
-  fusionState.vel_world_y_fused_mms = (fused_dy_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
-  fusionState.vel_body_x_mms = fusionState.vel_world_x_fused_mms;
-  fusionState.vel_body_y_mms = fusionState.vel_world_y_fused_mms;
+  fusionState.vel_world_x_enc_mms = enc_vel_world_x_mms;
+  fusionState.vel_world_y_enc_mms = enc_vel_world_y_mms;
+  fusionState.vel_world_x_imu_mms = (cos_yaw * imu_vel_cmp_x_mms) - (sin_yaw * imu_vel_cmp_y_mms);
+  fusionState.vel_world_y_imu_mms = (sin_yaw * imu_vel_cmp_x_mms) + (cos_yaw * imu_vel_cmp_y_mms);
+  fusionState.vel_world_x_fused_mms = (fused_dx_world_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  fusionState.vel_world_y_fused_mms = (fused_dy_world_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  fusionState.vel_body_x_mms = (fused_dx_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
+  fusionState.vel_body_y_mms = (fused_dy_mm * 1000.0f) / (float)FUSION_APP_TASK_PERIOD_MS;
   fusionState.pos_world_x_mm = s_fused_pos_x_mm;
   fusionState.pos_world_y_mm = s_fused_pos_y_mm;
   fusionState.vel_residual_mms = (vel_diff_x_mms >= vel_diff_y_mms) ? vel_diff_x_mms : vel_diff_y_mms;
@@ -513,6 +573,8 @@ void Fusion_App_ResetPosition(void)
   s_fused_pos_x_mm = 0.0f;
   s_fused_pos_y_mm = 0.0f;
   Fusion_App_ResetSlipDetector();
+  s_prev_yaw_deg = 0.0f;
+  s_prev_yaw_valid = 0U;
   fusionState.pos_world_x_mm = 0.0f;
   fusionState.pos_world_y_mm = 0.0f;
   fusionState.vel_world_x_enc_mms = 0.0f;

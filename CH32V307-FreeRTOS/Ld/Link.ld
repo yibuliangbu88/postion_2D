@@ -13,7 +13,7 @@ MEMORY
 /**/
 	/* Safe bring-up layout. This also runs when the chip is configured for
 	   192K Flash + 128K RAM because only the lower 64K SRAM is used. */
-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 256K
+	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 120K
 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
 
     

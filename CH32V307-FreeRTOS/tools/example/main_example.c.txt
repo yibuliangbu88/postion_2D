@@ -1,0 +1,71 @@
+/*
+ * bsp_odom.c usage example
+ *
+ * 本文件是用于说明调用流程的示例，不是特定开发板的完整启动文件。
+ * 使用时请根据目标 MCU 修改串口寄存器访问函数和延时函数。
+ */
+
+#include <stdint.h>
+#include "bsp_odom.h"
+
+/* 请在 bsp_odom.h 中将发送宏替换为工程中的实际发送函数。 */
+extern void uart_tran_it(const uint8_t *data, uint16_t length);
+extern uint8_t uart1_read_byte(uint8_t *byte);
+extern void board_uart1_init(void);
+extern void board_delay_ms(uint32_t delay_ms);
+extern void board_idle(void);
+
+static const bsp_odom_data_t *g_odom;
+static uint8_t g_uart1_rx_byte;
+
+/*
+ * 串口接收中断读取数据寄存器中的字节后，直接调用 BSP_Odom_Receive()，
+ * 如果串口驱动使用 DMA 或环形缓冲区，
+ * 则在数据准备完成的位置调用同一个函数即可。
+ */
+void USART1_IRQHandler(void)
+{
+    if (uart1_read_byte(&g_uart1_rx_byte) != 0U)
+    {
+        (void)BSP_Odom_Receive(&g_uart1_rx_byte, 1U);
+    }
+}
+
+int main(void)
+{
+    board_uart1_init();
+
+    /* 等待里程计设备完成启动，并使输出数据稳定。 */
+    board_delay_ms(1500U);
+
+    /* 驱动内部状态会自动清零，这里获取并绑定只读访问指针。 */
+    g_odom = BSP_Odom_GetData();
+
+    /* 接收链路已经打开后，再向里程计发送配置命令。 */
+    (void)BSP_Odom_Config(BSP_ODOM_CMD_COMM_ENABLE, 1U);
+    (void)BSP_Odom_Config(BSP_ODOM_CMD_SEND_TIME, 20U);
+    (void)BSP_Odom_Config(BSP_ODOM_CMD_GET_STATUS, 0U);
+
+    for (;;)
+    {
+        /* g_odom 会由 BSP_Odom_Receive() 自动更新。 */
+        if ((g_odom != (const bsp_odom_data_t *)0) &&
+            (g_odom->valid_frame_count != 0U))
+        {
+            float x_mm = g_odom->global_x_mm;
+            float y_mm = g_odom->global_y_mm;
+            float yaw_deg = g_odom->yaw_deg;
+            float vx_mms = g_odom->body_vx_mms;
+            float vy_mms = g_odom->body_vy_mms;
+
+            /* 在这里使用 x_mm、y_mm、yaw_deg、vx_mms 和 vy_mms。 */
+            (void)x_mm;
+            (void)y_mm;
+            (void)yaw_deg;
+            (void)vx_mms;
+            (void)vy_mms;
+        }
+
+        board_idle();
+    }
+}

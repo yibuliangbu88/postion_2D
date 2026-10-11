@@ -1,0 +1,153 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CH32V307 | Odometry Monitor</title>
+  <style>
+:root{--bg:#091117;--panel:#101d25;--panel2:#142630;--line:#263d48;--text:#eaf5f5;--muted:#8ba5ab;--cyan:#5ee7df;--lime:#b9ef68;--orange:#ffb45d;--violet:#a995ff;--danger:#ff7777}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#173844 0,#091117 42%),var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;min-height:100vh}.shell{max-width:1440px;margin:auto;padding:28px 34px 22px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{display:flex;gap:14px;align-items:center}.brand-mark{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--cyan);color:var(--cyan);font-size:24px;font-weight:800;transform:rotate(45deg);border-radius:10px}.brand-mark::first-letter{transform:rotate(-45deg)}h1,h2{margin:0;letter-spacing:-.04em}h1{font-size:25px}h2{font-size:17px}.eyebrow{color:var(--muted);font-size:10px;letter-spacing:.16em;font-weight:700;margin-bottom:3px}.connection{display:flex;align-items:center;gap:9px;color:var(--muted)}.dot{width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:0 0 14px var(--danger)}.dot.on{background:var(--cyan);box-shadow:0 0 14px var(--cyan)}button,select,input{font:inherit;color:var(--text);border:1px solid var(--line);background:#0c181f;border-radius:8px;padding:9px 13px}button{cursor:pointer;transition:.18s ease}button:hover{border-color:var(--cyan);transform:translateY(-1px)}.primary{background:var(--cyan);color:#062126;border-color:var(--cyan);font-weight:800}.secondary{background:#1c3540;border-color:#345461}.ghost{background:transparent}.panel{background:linear-gradient(145deg,rgba(20,38,48,.94),rgba(12,24,31,.94));border:1px solid var(--line);border-radius:15px;box-shadow:0 14px 35px #0002}.toolbar{display:flex;align-items:end;gap:10px;padding:12px 15px;margin-bottom:14px}.field{position:relative;display:flex;flex-direction:column;gap:3px}.field label{color:var(--muted);font-size:11px}.field input{width:95px;padding-right:28px}.suffix{position:absolute;right:10px;bottom:10px;color:var(--muted);font-size:11px}.hint{margin-left:auto;color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}.metric{position:relative;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden}.metric::after{content:"";position:absolute;right:-35px;bottom:-45px;width:130px;height:130px;border-radius:50%;background:currentColor;opacity:.07}.metric span{display:block;color:var(--muted);font-size:11px;letter-spacing:.14em}.metric strong{display:inline-block;font-size:32px;letter-spacing:-.06em;margin-top:7px}.metric small{color:var(--muted);margin-left:5px}.cyan{color:var(--cyan)}.lime{color:var(--lime)}.orange{color:var(--orange)}.violet{color:var(--violet)}.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:14px}.side{display:grid;gap:14px}.plot-panel{min-height:470px;padding:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.plot-panel canvas{display:block;width:100%;height:375px;border-radius:10px;background:#0b171d}.legend{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:10px}.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cyan);margin-right:5px}.yaw-panel{min-height:250px;padding:18px}.compass{height:185px;display:grid;place-items:center}.compass-ring{width:160px;height:160px;border:1px solid #45616b;border-radius:50%;position:relative;background:radial-gradient(circle,#1c3640,#0b171d 68%);box-shadow:inset 0 0 35px #0008}.compass-ring span{position:absolute;color:var(--muted);font-size:11px}.north{top:8px;left:75px}.south{bottom:8px;left:75px}.east{right:9px;top:74px}.west{left:9px;top:74px}.needle{position:absolute;width:2px;height:62px;background:var(--orange);left:79px;top:18px;transform-origin:31px 62px;box-shadow:0 0 10px var(--orange)}.needle::after{content:"";position:absolute;bottom:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--orange)}.command-panel{padding:18px}.command-row{display:flex;gap:7px}.command-row input{min-width:0;flex:1;font-family:Consolas,monospace}.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}.quick button{font-size:12px;padding:7px 5px}.bottom-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}.log-panel,.stats-panel{padding:18px}.log-panel pre{height:130px;overflow:auto;background:#091218;border-radius:8px;padding:10px;color:#a8c6c8;margin:0;font:12px/1.5 Consolas,monospace}.stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0;color:var(--muted)}.stat b{color:var(--text)}.wide{width:100%;margin-top:14px}footer{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:14px}code{color:var(--cyan)}@media(max-width:900px){.shell{padding:18px}.metrics{grid-template-columns:repeat(2,1fr)}.grid,.bottom-grid{grid-template-columns:1fr}.hint{display:none}}@media(max-width:520px){.topbar{align-items:flex-start;gap:12px;flex-direction:column}.toolbar{flex-wrap:wrap}.metrics{gap:8px}.metric{padding:13px}.metric strong{font-size:25px}.connection{width:100%;justify-content:space-between}}
+
+</style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">O</span><div><div class="eyebrow">CH32V307 / UART TELEMETRY</div><h1>Odometry Monitor</h1></div></div>
+      <div class="connection"><span id="dot" class="dot"></span><span id="connectionState">未连接</span><button id="connectBtn" class="primary">连接串口</button></div>
+    </header>
+    <section class="toolbar panel">
+      <div class="field"><label>波特率</label><select id="baud"><option>115200</option><option>230400</option><option>460800</option></select></div>
+      <div class="field"><label>发送周期</label><input id="sendTime" value="20" inputmode="numeric"><span class="suffix">ms</span></div>
+      <button id="setTime" class="secondary">应用周期</button><button id="statusBtn" class="ghost">读取状态</button><span class="hint">Chrome / Edge · localhost 或 HTTPS</span>
+    </section>
+    <section class="metrics">
+      <article class="metric cyan"><span>GLOBAL X</span><strong id="xValue">0.00</strong><small>mm</small></article>
+      <article class="metric lime"><span>GLOBAL Y</span><strong id="yValue">0.00</strong><small>mm</small></article>
+      <article class="metric orange"><span>YAW</span><strong id="yawValue">0.00</strong><small>deg</small></article>
+      <article class="metric violet"><span>LINK</span><strong id="rateValue">0.0</strong><small>Hz</small></article><article class="metric cyan"><span>BODY VX</span><strong id="velXValue">0.00</strong><small>mm/s</small></article><article class="metric lime"><span>BODY VY</span><strong id="velYValue">0.00</strong><small>mm/s</small></article><article class="metric orange"><span>BODY AX</span><strong id="accXValue">0.00</strong><small>mm/s2</small></article><article class="metric violet"><span>BODY AY</span><strong id="accYValue">0.00</strong><small>mm/s2</small></article>
+    </section>
+    <section class="grid">
+      <article class="panel plot-panel"><div class="panel-head"><div><div class="eyebrow">WORLD FRAME</div><h2>Position trajectory</h2></div><button id="clearBtn" class="ghost">清空轨迹</button></div><canvas id="plot"></canvas><div class="legend"><span><i class="legend-dot"></i> global XY path</span><span><b style="color:var(--orange)">+X</b> <b style="color:var(--lime)">+Y</b> body frame</span><span id="rangeText">range 100 mm</span></div></article>
+      <aside class="side">
+        <article class="panel yaw-panel"><div class="panel-head"><div><div class="eyebrow">ORIENTATION</div><h2>Heading</h2></div></div><div class="compass"><div class="compass-ring"><div id="needle" class="needle"></div><span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span></div></div></article>
+        <article class="panel command-panel"><div class="panel-head"><div><div class="eyebrow">DEVICE CONTROL</div><h2>Configuration</h2></div></div><div class="command-row"><input id="command" value="STATUS?" spellcheck="false"><button id="sendBtn" class="primary">发送</button></div><div class="quick"><button data-command="STATUS?">STATUS?</button><button data-command="SEND_TIME=20ms">20 ms</button><button data-command="COMM=ON">COMM ON</button><button data-command="COMM=OFF">COMM OFF</button><button data-command="POS_CLEAR">位置清零</button><button data-command="MCU_REBOOT">MCU重启</button><button data-command="UART1_TX=ON">UART输出开</button><button data-command="UART1_TX=OFF">UART输出关</button><button data-command="DEBUG_TX=ON">调试开</button><button data-command="DEBUG_TX=OFF">调试关</button><button data-command="PLANE_DET=ON">平面检测开</button><button data-command="PLANE_DET=OFF">平面检测关</button><button data-command="PLANE_IGNORE=ON">忽略平面</button><button data-command="PLANE_IGNORE=OFF">恢复平面</button><button data-command="POSE_TEST=ON">位姿测试开</button><button data-command="POSE_TEST=OFF">位姿测试关</button><button data-command="RECORD_START">记录开</button><button data-command="RECORD_STOP">记录关</button><button data-command="ENC_CALI=START">编码器标定</button><button data-command="ENC_CALI=CLEAR">清除标定</button><button data-command="ENC_CAL_USE=ON">使用标定</button><button data-command="ENC_CAL_USE=OFF">停用标定</button><button data-command="IMU_CALI=ACC">IMU加速度标定</button><button data-command="IMU_CALI=GYRO">IMU陀螺标定</button><button data-command="IMU_REBOOT">IMU重启</button><button data-command="IMU_SAVE">保存IMU参数</button></div></article>
+      </aside>
+    </section>
+    <section class="bottom-grid">
+      <article class="panel log-panel"><div class="panel-head"><div><div class="eyebrow">ASCII RESPONSES</div><h2>Device log</h2></div><button id="clearLog" class="ghost">清除</button></div><pre id="log">等待设备应答…</pre></article>
+      <article class="panel stats-panel"><div class="panel-head"><div><div class="eyebrow">PROTOCOL HEALTH</div><h2>Link statistics</h2></div></div><div class="stat"><span>Valid frames</span><b id="frames">0</b></div><div class="stat"><span>CRC errors</span><b id="crcErrors">0</b></div><div class="stat"><span>Sync errors</span><b id="syncErrors">0</b></div><div class="stat"><span>CSV points</span><b id="points">0</b></div><button id="csvBtn" class="secondary wide">开始记录 CSV</button></article>
+    </section>
+    <footer>Frame: <code>32B | X Y Yaw | Body Vx Vy | Body Ax Ay | CRC8</code><span id="support">Web Serial 未检测</span></footer>
+  </main>
+  <script>
+const FRAME_LEN=32, HEADER=[0xAA,0x55], TAIL=0xA5;
+const state={port:null,reader:null,writer:null,readTask:null,disconnecting:false,buf:new Uint8Array(0),frames:0,crcErrors:0,syncErrors:0,points:[],poses:[],csv:false,csvRows:[]};
+const $=id=>document.getElementById(id);
+function crc8(a){let c=0;for(const v of a){c^=v;for(let i=0;i<8;i++)c=(c&128)?((c<<1)^7)&255:(c<<1)&255}return c}
+function appendLog(s){const el=$('log');el.textContent=(el.textContent==='等待设备应答…'?'':el.textContent)+s+'\n';el.scrollTop=el.scrollHeight}
+function setConnected(on){$('dot').classList.toggle('on',on);$('connectionState').textContent=on?'已连接':'未连接';$('connectBtn').textContent=on?'断开串口':'连接串口'}
+function concat(a,b){const c=new Uint8Array(a.length+b.length);c.set(a);c.set(b,a.length);return c}
+function consume(data){state.buf=concat(state.buf,data);while(state.buf.length){let start=-1;for(let i=0;i<state.buf.length-1;i++)if(state.buf[i]===170&&state.buf[i+1]===85){start=i;break}if(start<0){const nl=Math.max(state.buf.lastIndexOf(10),state.buf.lastIndexOf(13));if(nl>=0){appendLog(new TextDecoder().decode(state.buf.slice(0,nl+1)).trim());state.buf=state.buf.slice(nl+1);continue}if(state.buf[state.buf.length-1]===170) state.buf=state.buf.slice(-1); else state.buf=new Uint8Array(0);return}if(start){const t=new TextDecoder().decode(state.buf.slice(0,start)).trim();if(t)appendLog(t);state.buf=state.buf.slice(start)}if(state.buf.length<FRAME_LEN)return;const f=state.buf.slice(0,FRAME_LEN);if(f[31]!==TAIL){state.syncErrors++;state.buf=state.buf.slice(1);continue}if(crc8(f.slice(2,30))!==f[30]){state.crcErrors++;state.buf=state.buf.slice(1);continue}const dv=new DataView(f.buffer,f.byteOffset,f.byteLength);
+// Swap device X/Y into the upper-computer coordinate labels.
+const x=dv.getFloat32(6,true),y=dv.getFloat32(2,true),yaw=dv.getFloat32(10,true);
+const velX=dv.getFloat32(16,true),velY=dv.getFloat32(12,true),accX=dv.getFloat32(24,true),accY=dv.getFloat32(20,true);
+state.buf=state.buf.slice(FRAME_LEN);state.frames++;const p={t:Date.now(),x,y,yaw,velX,velY,accX,accY};state.poses.push(p);state.points.push([x,y]);if(state.points.length>4000)state.points.shift();if(state.csv)state.csvRows.push([new Date(p.t).toISOString(),x,y,yaw,p.velX,p.velY,p.accX,p.accY]);updatePose(p)}}
+function updatePose(p){$('xValue').textContent=p.x.toFixed(2);$('yValue').textContent=p.y.toFixed(2);$('yawValue').textContent=p.yaw.toFixed(2);$('needle').style.transform=`rotate(${p.yaw}deg)`;$('frames').textContent=state.frames;$('crcErrors').textContent=state.crcErrors;$('syncErrors').textContent=state.syncErrors;$('points').textContent=state.points.length;draw();if(state.poses.length>1){const dt=(p.t-state.poses[state.poses.length-2].t)/1000;if(dt>0)$('rateValue').textContent=(1/dt).toFixed(1)}}
+function draw(){const c=$('plot'),r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;const x=c.getContext('2d');x.scale(d,d);const w=r.width,h=r.height;x.fillStyle='#0b171d';x.fillRect(0,0,w,h);const pts=state.points;if(!pts.length){x.fillStyle='#8ba5ab';x.textAlign='center';x.fillText('等待 AA 55 位姿帧…',w/2,h/2);return}const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys),span=Math.max(maxx-minx,maxy-miny,100),cx=(maxx+minx)/2,cy=(maxy+miny)/2,s=Math.min((w-80)/span,(h-50)/span),sx=v=>w/2+(v-cx)*s,sy=v=>h/2-(v-cy)*s;x.strokeStyle='#253d47';x.lineWidth=1;x.beginPath();x.moveTo(40,h/2);x.lineTo(w-15,h/2);x.moveTo(w/2,15);x.lineTo(w/2,h-25);x.stroke();x.strokeStyle='#5ee7df';x.lineWidth=2;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(sx(p[0]),sy(p[1])):x.moveTo(sx(p[0]),sy(p[1])));x.stroke();const q=pts[pts.length-1];
+const pose=state.poses[state.poses.length-1];
+const px=sx(q[0]),py=sy(q[1]);
+x.fillStyle='#ffb45d';x.beginPath();x.arc(px,py,5,0,Math.PI*2);x.fill();
+// Draw the body frame at the current pose in world coordinates.
+if(pose){
+  const a=(pose.yaw*Math.PI)/180;
+  const speed=Math.hypot(pose.velX,pose.velY);
+  const axis=Math.max(24,Math.min(90,24+speed*0.08));
+  const drawAxis=(angle,color,label)=>{
+    const ex=px+Math.cos(angle)*axis;
+    const ey=py-Math.sin(angle)*axis;
+    x.strokeStyle=color;x.fillStyle=color;x.lineWidth=3;
+    x.beginPath();x.moveTo(px,py);x.lineTo(ex,ey);x.stroke();
+    const head=8,left=angle+Math.PI*0.82,right=angle-Math.PI*0.82;
+    x.beginPath();x.moveTo(ex,ey);x.lineTo(ex+Math.cos(left)*head,ey-Math.sin(left)*head);x.lineTo(ex+Math.cos(right)*head,ey-Math.sin(right)*head);x.closePath();x.fill();
+    x.font='700 12px Segoe UI, sans-serif';x.fillText(label,ex+8,ey-6);
+  };
+  drawAxis(a,'#ffb45d','+X');
+  drawAxis(a+Math.PI/2,'#b9ef68','+Y');
+}
+$('rangeText').textContent=`range ${span.toFixed(0)} mm`}async function disconnect(){
+  if(state.disconnecting)return;
+  const port=state.port;
+  if(!port){setConnected(false);return}
+  state.disconnecting=true;
+  try{
+    if(state.reader){
+      try{await state.reader.cancel()}catch(e){}
+    }
+    if(state.readTask){
+      try{await state.readTask}catch(e){}
+    }
+    if(state.writer){
+      try{state.writer.releaseLock()}catch(e){}
+      state.writer=null;
+    }
+    await port.close();
+  }catch(e){
+    appendLog('断开: '+e.message);
+  }finally{
+    if(state.port===port)state.port=null;
+    state.reader=null;
+    state.readTask=null;
+    state.disconnecting=false;
+    setConnected(false);
+  }
+}
+async function connect(){
+  if(!('serial' in navigator)){appendLog('当前浏览器不支持 Web Serial，请使用 Chrome/Edge');return}
+  if(state.port||state.disconnecting){if(state.port)await disconnect();return}
+  try{
+    const port=await navigator.serial.requestPort();
+    await port.open({baudRate:Number($('baud').value),dataBits:8,stopBits:1,parity:'none',bufferSize:4096});
+    state.port=port;
+    setConnected(true);
+    state.readTask=readLoop(port);
+  }catch(e){
+    appendLog('串口: '+e.message);
+    state.port=null;
+    setConnected(false);
+  }
+}
+async function readLoop(port){
+  const reader=port.readable.getReader();
+  state.reader=reader;
+  try{
+    while(!state.disconnecting && state.port===port){
+      const {value,done}=await reader.read();
+      if(done)break;
+      if(value)consume(value);
+    }
+  }catch(e){
+    if(!state.disconnecting)appendLog('读取: '+e.message);
+  }finally{
+    try{reader.releaseLock()}catch(e){}
+    if(state.reader===reader)state.reader=null;
+  }
+}async function send(cmd){if(!cmd)return;if(!state.port?.writable){appendLog('未连接串口');return}try{state.writer=state.port.writable.getWriter();await state.writer.write(new TextEncoder().encode(cmd+'\r\n'));appendLog('> '+cmd)}catch(e){appendLog('发送: '+e.message)}finally{state.writer?.releaseLock();state.writer=null}}
+function downloadCsv(){if(!state.csvRows.length){appendLog('没有可导出的数据');return}const body=[['timestamp','global_x_mm','global_y_mm','yaw_deg','body_vx_mms','body_vy_mms','body_ax_mms2','body_ay_mms2'],...state.csvRows].map(r=>r.join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv'}));a.download='odometry_'+new Date().toISOString().replaceAll(':','-')+'.csv';a.click();URL.revokeObjectURL(a.href)}
+$('connectBtn').onclick=connect;$('setTime').onclick=()=>send('SEND_TIME='+$('sendTime').value+'ms');$('statusBtn').onclick=()=>send('STATUS?');$('sendBtn').onclick=()=>send($('command').value.trim());document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>{$('command').value=b.dataset.command;send(b.dataset.command)});$('clearBtn').onclick=()=>{state.points=[];state.poses=[];draw()};$('clearLog').onclick=()=>{$('log').textContent=''};$('csvBtn').onclick=()=>{state.csv=!state.csv;$('csvBtn').textContent=state.csv?'停止记录并下载 CSV':'开始记录 CSV';if(!state.csv)downloadCsv()};$('support').textContent='Web Serial '+(('serial' in navigator)?'可用':'不可用');window.addEventListener('resize',draw);draw();
+
+
+
+
+
+
+
+
+
+</script>
+</body>
+</html>
+
+
+
+
+

@@ -297,7 +297,7 @@ static uint16_t MT6826S_ReadAngle(mag_encoder_t *device, uint8_t index, uint16_t
   rx_frame[2] = rx_data[4];
   rx_frame[3] = rx_data[5];
 
-  /* One continuous frame keeps angle high/low bytes and CRC coherent. */
+  /* 恢复原工程的连续 burst 帧解析方式。 */
   raw_angle = (uint16_t)((((uint16_t)rx_data[2]) << 7) |
                          (((uint16_t)rx_data[3]) >> 1));
   raw_angle &= MT6826S_ANGLE_MASK;
@@ -305,6 +305,7 @@ static uint16_t MT6826S_ReadAngle(mag_encoder_t *device, uint8_t index, uint16_t
   mt_crc = rx_data[5];
   mt_crc_calc = MT6826S_CalcCrc8(&rx_data[2]);
   mt_crc_ok = (mt_crc_calc == mt_crc) ? 1U : 0U;
+
 
   MagEncoder_RecordFrame(index,
                      registerAddress,

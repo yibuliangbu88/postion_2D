@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file encode_app.h
  *
  * ??????
@@ -47,6 +47,9 @@ typedef struct
   /* ?????????? mm? */
   float pos_world_x_mm;
   float pos_world_y_mm;
+  /* 两路编码器各自的累计位移，未经过正交变换和航向旋转。 */
+  float raw_pos_id1_mm;
+  float raw_pos_id2_mm;
   /* ???????? mm/s? */
   float vel_body_x_mms;
   float vel_body_y_mms;
@@ -59,6 +62,11 @@ typedef struct
   /* ?????????????????????? mm/s? */
   float slip_vel_body_x_mms;
   float slip_vel_body_y_mms;
+  /* Encoder measurement velocity before deadband, for telemetry. */
+  float telemetry_vel_body_x_mms;
+  float telemetry_vel_body_y_mms;
+  float telemetry_acc_body_x_mms2;
+  float telemetry_acc_body_y_mms2;
   /* ????????????????????? mm/s^2? */
   float slip_acc_body_x_mms2;
   float slip_acc_body_y_mms2;
@@ -94,6 +102,7 @@ typedef struct
   int16_t sin_corr_cnt_id2;
   int16_t cos_corr_cnt_id2;
 } encode_app_calib_state_t;
+
 /* ?????????? */
 void Encode_App_Init(void);
 /* ???????? */
@@ -107,8 +116,8 @@ void Encode_App_ResetPosition(void);
 /* ?????????? */
 void Encode_App_SetGeometry(float radius_id1_mm, float radius_id2_mm, float wheel_angle_deg);
 void Encode_App_GetGeometry(float *radius_id1_mm, float *radius_id2_mm, float *wheel_angle_deg);
-/* 运行时设置短窗静止判定参数�?*/
-/* 读取当前短窗静止判定参数�?*/
+/* 杩愯鏃惰缃煭绐楅潤姝㈠垽瀹氬弬鏁般€?*/
+/* 璇诲彇褰撳墠鐭獥闈欐鍒ゅ畾鍙傛暟銆?*/
 uint8_t Encode_App_StartCalibration(void);
 void Encode_App_ClearCalibration(void);
 void Encode_App_GetCalibrationState(encode_app_calib_state_t *out_state);
@@ -128,3 +137,6 @@ void Encode_App_GetCalibrationCoeffs(uint8_t *valid_mask,
 }
 #endif
 #endif /* ENCODE_APP_H */
+
+
+

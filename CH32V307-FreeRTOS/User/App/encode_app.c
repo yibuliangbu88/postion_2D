@@ -1,4 +1,4 @@
-#include "encode_app.h"
+﻿#include "encode_app.h"
 
 #include "mag_encoder.h"
 #include "app_build_config.h"
@@ -12,7 +12,7 @@
 #include <math.h>
 #include <string.h>
 
-/* ��·�ű����� ID �����������������ӳ�䡣 */
+/* 锟斤拷路锟脚憋拷锟斤拷锟斤拷 ID 锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟接筹拷洹?*/
 #define ENCODE_APP_SENSOR_ID_1                 (1U)
 #define ENCODE_APP_SENSOR_ID_2                 (2U)
 #define ENCODE_APP_SENSOR1_SIGN                (APP_ENCODE_SENSOR1_SIGN)
@@ -20,16 +20,16 @@
 #define ENCODE_APP_BODY_X_SIGN                 (APP_ENCODE_BODY_X_SIGN)
 #define ENCODE_APP_BODY_Y_SIGN                 (APP_ENCODE_BODY_Y_SIGN)
 
-/* ����������ʹ�õ���ѧ������̶��������ڡ� */
+/* 锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷使锟矫碉拷锟斤拷学锟斤拷锟斤拷锟斤拷潭锟斤拷锟斤拷锟斤拷锟斤拷凇锟?*/
 #define ENCODE_APP_PI                          (3.14159265359f)
 #define ENCODE_APP_DEG2RAD                     (0.01745329252f)
 #define ENCODE_APP_EPSILON                     (1e-5f)
 
-/* ��Ȧ��������������ж���ֵ�� */
+/* 锟斤拷圈锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷卸锟斤拷锟街碉拷锟?*/
 #define ENCODE_APP_ENCODER_FULL_SCALE_CNT      APP_MAG_ENCODER_CPR
 #define ENCODE_APP_ENCODER_HALF_SCALE_CNT      APP_MAG_ENCODER_HALF_CPR
 
-/* �˶��ж���򻬼���õ�����ֵ������ */
+/* 锟剿讹拷锟叫讹拷锟斤拷蚧锟斤拷锟矫碉拷锟斤拷锟斤拷值锟斤拷锟斤拷锟斤拷 */
 #define ENCODE_APP_MIN_MOVE_SPEED_MMS          (20.0f)
 #define ENCODE_APP_SLIP_ACC_DIFF_MMS2          (1800.0f)
 #define ENCODE_APP_IMU_ACCEL_SCALE_MMS2        (1000.0f)
@@ -40,7 +40,7 @@
 #define ENCODE_APP_CAL_TIMEOUT_MS              (15000U)
 #define ENCODE_APP_RAD_TO_COUNT                ((float)ENCODE_APP_ENCODER_FULL_SCALE_CNT / (2.0f * ENCODE_APP_PI))
 
-/* ���ⷢ���ı�����״̬���ա� */
+/* 锟斤拷锟解发锟斤拷锟侥憋拷锟斤拷锟斤拷状态锟斤拷锟秸★拷 */
 volatile encode_app_state_t encodeState;
 volatile uint32_t g_encode_task_entry_count = 0U;
 volatile uint32_t g_encode_task_loop_count = 0U;
@@ -54,16 +54,20 @@ volatile uint32_t g_encode_diag_message_task_state = 0xFFFFFFFFU;
 extern TaskHandle_t g_task_handle_imu;
 extern TaskHandle_t g_task_handle_fusion;
 extern TaskHandle_t g_task_handle_message;
-/* ����ϵ X/Y �ٶȻ�����λ���ۼƻ��档 */
+/* 锟斤拷锟斤拷系 X/Y 锟劫度伙拷锟斤拷锟斤拷位锟斤拷锟桔计伙拷锟芥。 */
  float prevVelXMms = 0.0f;
  float posBodyXMm = 0.0f;
  float posBodyYMm = 0.0f;
+ float rawPosId1Mm = 0.0f;
+ float rawPosId2Mm = 0.0f;
  float prevVelYMms = 0.0f;
  float prevSlipVelXMms = 0.0f;
  float prevSlipVelYMms = 0.0f;
-/* ԭʼ������ֹ�����оݼ������� */
+ float prevTelemetryVelXMms = 0.0f;
+ float prevTelemetryVelYMms = 0.0f;
+/* 原始锟斤拷锟斤拷锟斤拷止锟斤拷锟斤拷锟叫据硷拷锟斤拷锟斤拷锟斤拷 */
  uint32_t staticLockCount[2] = {0U, 0U};
-/* ԭʼ���������оݼ������� */
+/* 原始锟斤拷锟斤拷锟斤拷锟斤拷锟叫据硷拷锟斤拷锟斤拷锟斤拷 */
  uint32_t staticUnlockCount[2] = {0U, 0U};
 static SemaphoreHandle_t encodeStateMutex = NULL;
 static uint32_t s_last_sample_tick = 0U;
@@ -85,7 +89,7 @@ static encode_app_static_window_t s_static_window[2];
 static int32_t Encode_App_NormalizeDeltaCount(int32_t raw_delta_cnt);
 static int32_t Encode_App_ApplyMaxStepCount(int32_t raw_delta_cnt);
 
-/* �ְ뾶�ͼнǲ����������������̬�޸ġ� */
+/* 锟街半径锟酵夹角诧拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟筋动态锟睫改★拷 */
 static float radiusId1Mm = ENCODE_APP_WHEEL_RADIUS_ID1_MM;
 static float radiusId2Mm = ENCODE_APP_WHEEL_RADIUS_ID2_MM;
 static float wheelAngleDeg = ENCODE_APP_WHEEL_ANGLE_DEG;
@@ -461,9 +465,36 @@ static void Encode_App_AuxToBody(float d_id1_mm,
                                  float *dy_body_mm)
 {
 #if (APP_ENCODE_ORTHOGONAL_MODEL_ENABLE != 0U)
-  /* ����ģ���£���·�������ֱ�ֱ�Ӷ�Ӧ����ϵ X/Y λ�ơ� */
-  *dx_body_mm = d_id1_mm * ENCODE_APP_BODY_X_SIGN;
-  *dy_body_mm = d_id2_mm * ENCODE_APP_BODY_Y_SIGN;
+  float angle_deg;
+  float half_rad;
+  float sin_half;
+  float cos_half;
+  float body_x_base;
+  float body_y_base;
+
+  /* 两路编码器为正交方向，机体 X 取两方向的角平分线，Y 为其正交方向。 */
+  angle_deg = Encode_App_ClampF(wheelAngleDeg,
+                                ENCODE_APP_WHEEL_ANGLE_MIN_DEG,
+                                ENCODE_APP_WHEEL_ANGLE_MAX_DEG);
+  half_rad = 0.5f * angle_deg * ENCODE_APP_DEG2RAD;
+  sin_half = sinf(half_rad);
+  cos_half = cosf(half_rad);
+
+  if (fabsf(sin_half) < ENCODE_APP_EPSILON)
+  {
+    sin_half = (sin_half >= 0.0f) ? ENCODE_APP_EPSILON : -ENCODE_APP_EPSILON;
+  }
+
+  if (fabsf(cos_half) < ENCODE_APP_EPSILON)
+  {
+    cos_half = (cos_half >= 0.0f) ? ENCODE_APP_EPSILON : -ENCODE_APP_EPSILON;
+  }
+
+  body_x_base = (d_id1_mm + d_id2_mm) / (2.0f * cos_half);
+  body_y_base = (d_id1_mm - d_id2_mm) / (2.0f * sin_half);
+
+  *dx_body_mm = body_x_base * ENCODE_APP_BODY_X_SIGN;
+  *dy_body_mm = body_y_base * ENCODE_APP_BODY_Y_SIGN;
 #else
   float angle_deg;
   float half_rad;
@@ -489,7 +520,7 @@ static void Encode_App_AuxToBody(float d_id1_mm,
     cos_half = (cos_half >= 0.0f) ? ENCODE_APP_EPSILON : -ENCODE_APP_EPSILON;
   }
 
-  /* ���⴫����ģʽ�£��÷���Ƕȳ�ʼ����������ǰλ�á� */
+  /* 锟斤拷锟解传锟斤拷锟斤拷模式锟铰ｏ拷锟矫凤拷锟斤拷嵌瘸锟绞硷拷锟斤拷锟斤拷锟斤拷锟斤拷锟角拔伙拷谩锟?*/
   body_x_base = (d_id2_mm - d_id1_mm) / (2.0f * sin_half);
   body_y_base = (d_id2_mm + d_id1_mm) / (2.0f * cos_half);
 
@@ -540,6 +571,10 @@ void Encode_App_Init(void)
   prevVelYMms = 0.0f;
   prevSlipVelXMms = 0.0f;
   prevSlipVelYMms = 0.0f;
+  prevTelemetryVelXMms = 0.0f;
+  prevTelemetryVelYMms = 0.0f;
+  rawPosId1Mm = 0.0f;
+  rawPosId2Mm = 0.0f;
   staticLockCount[0] = 0U;
   staticLockCount[1] = 0U;
   staticUnlockCount[0] = 0U;
@@ -564,7 +599,7 @@ void Encode_App_Init(void)
   }
 
 #if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
-  /* ���⴫����ģʽ�£��÷���Ƕȳ�ʼ����������ǰλ�á� */
+  /* 锟斤拷锟解传锟斤拷锟斤拷模式锟铰ｏ拷锟矫凤拷锟斤拷嵌瘸锟绞硷拷锟斤拷锟斤拷锟斤拷锟斤拷锟角拔伙拷谩锟?*/
   VirtualSensor_App_GetSnapshot(&snapshot);
 #if (APP_MAG_ENCODER_SPI1_ENABLE != 0U)
   magEncoder[ENCODE_APP_SENSOR_ID_1 - 1].angle = snapshot.encoder_angle_cnt[0];
@@ -604,6 +639,8 @@ void Encode_App_TaskStep(void)
   float mm_per_count_id2;
   int32_t raw1;
   int32_t raw2;
+  int32_t raw1_unfiltered;
+  int32_t raw2_unfiltered;
   float d1_mm;
   float d2_mm;
   float dx_body_mm;
@@ -618,9 +655,17 @@ void Encode_App_TaskStep(void)
   float slip_vel_y_mms;
   float slip_acc_x_mms2;
   float slip_acc_y_mms2;
+  float telemetry_dx_body_mm;
+  float telemetry_dy_body_mm;
+  float telemetry_vel_x_mms;
+  float telemetry_vel_y_mms;
+  float telemetry_acc_x_mms2;
+  float telemetry_acc_y_mms2;
   uint8_t slip_flag;
   float raw_d1_mm;
   float raw_d2_mm;
+  float telemetry_d1_mm;
+  float telemetry_d2_mm;
   uint8_t static_lock_active_x;
   uint8_t static_lock_active_y;
   uint16_t raw_angle_cnt_id1 = 0U;
@@ -671,6 +716,8 @@ void Encode_App_TaskStep(void)
 
   raw1 = 0;
   raw2 = 0;
+  raw1_unfiltered = 0;
+  raw2_unfiltered = 0;
 #if (APP_MAG_ENCODER_SPI1_ENABLE != 0U)
   raw_angle_cnt_id1 = magEncoderDiag[ENCODE_APP_SENSOR_ID_1 - 1].last_angle_count;
   raw_angle_valid_id1 = magEncoderDiag[ENCODE_APP_SENSOR_ID_1 - 1].angle_valid;
@@ -687,6 +734,7 @@ void Encode_App_TaskStep(void)
                                      raw_angle_valid_id1);
   Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_1 - 1U);
   raw1 = Encode_App_ApplyMaxStepCount(raw1);
+  raw1_unfiltered = raw1;
   raw1 = Encode_App_ApplyDeadbandCount(raw1);
 #endif
 #if (APP_MAG_ENCODER_SPI2_ENABLE != 0U)
@@ -705,6 +753,7 @@ void Encode_App_TaskStep(void)
                                      raw_angle_valid_id2);
   Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_2 - 1U);
   raw2 = Encode_App_ApplyMaxStepCount(raw2);
+  raw2_unfiltered = raw2;
   raw2 = Encode_App_ApplyDeadbandCount(raw2);
 #endif
 
@@ -721,8 +770,16 @@ void Encode_App_TaskStep(void)
   raw_d1_mm = ((float)raw1) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
   raw_d2_mm = ((float)raw2) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
 
-  /* �򻬼�Ᵽ����������ǰ��λ����·���������Сλ�Ʊ���ǰѹ�㡣 */
+  /* 锟津滑硷拷獗ｏ拷锟斤拷锟斤拷锟斤拷锟斤拷前锟斤拷位锟斤拷锟斤拷路锟斤拷锟斤拷锟斤拷锟斤拷锟叫∥伙拷票锟斤拷锟角把癸拷恪?*/
   Encode_App_AuxToBody(raw_d1_mm, raw_d2_mm, &slip_dx_body_mm, &slip_dy_body_mm);
+  /* Separate telemetry path: use the post-step-limit, pre-deadband counts. */
+  telemetry_d1_mm = ((float)raw1_unfiltered) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
+  telemetry_d2_mm = ((float)raw2_unfiltered) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
+  Encode_App_AuxToBody(telemetry_d1_mm, telemetry_d2_mm, &telemetry_dx_body_mm, &telemetry_dy_body_mm);
+  telemetry_vel_x_mms = telemetry_dx_body_mm * inv_dt;
+  telemetry_vel_y_mms = telemetry_dy_body_mm * inv_dt;
+  telemetry_acc_x_mms2 = (telemetry_vel_x_mms - prevTelemetryVelXMms) * inv_dt;
+  telemetry_acc_y_mms2 = (telemetry_vel_y_mms - prevTelemetryVelYMms) * inv_dt;
   slip_vel_x_mms = slip_dx_body_mm * inv_dt;
   slip_vel_y_mms = slip_dy_body_mm * inv_dt;
   slip_acc_x_mms2 = (slip_vel_x_mms - prevSlipVelXMms) * inv_dt;
@@ -813,6 +870,8 @@ void Encode_App_TaskStep(void)
     static_lock_active_y = (staticLockCount[1] >= APP_ENCODE_STATIC_LOCK_CONFIRM) ? 1U : 0U;
 #endif
 
+#if (APP_ENCODE_STATIC_WINDOW_ZERO_POSITION_ENABLE != 0U)
+  /* 可选的旧行为：静止窗口锁定时同时屏蔽位置增量。 */
   if (static_lock_active_x != 0U)
   {
     raw1 = 0;
@@ -823,6 +882,7 @@ void Encode_App_TaskStep(void)
     raw2 = 0;
     raw_d2_mm = 0.0f;
   }
+#endif
 
   d1_mm = raw_d1_mm;
   d2_mm = raw_d2_mm;
@@ -860,6 +920,9 @@ void Encode_App_TaskStep(void)
 
   posBodyXMm += dx_body_mm;
   posBodyYMm += dy_body_mm;
+  /* 诊断用：分别累计 SPI1、SPI2 编码器的原始位移。 */
+  rawPosId1Mm += telemetry_d1_mm;
+  rawPosId2Mm += telemetry_d2_mm;
   encodeState.raw_delta_cnt_id1 = raw1;
   encodeState.raw_delta_cnt_id2 = raw2;
   encodeState.delta_id1_mm = d1_mm;
@@ -870,6 +933,8 @@ void Encode_App_TaskStep(void)
   encodeState.pos_body_y_mm = posBodyYMm;
   encodeState.pos_world_x_mm = posBodyXMm;
   encodeState.pos_world_y_mm = posBodyYMm;
+  encodeState.raw_pos_id1_mm = rawPosId1Mm;
+  encodeState.raw_pos_id2_mm = rawPosId2Mm;
   encodeState.vel_body_x_mms = vel_x_mms;
   encodeState.vel_body_y_mms = vel_y_mms;
   encodeState.acc_body_x_mms2 = acc_x_mms2;
@@ -878,6 +943,10 @@ void Encode_App_TaskStep(void)
   encodeState.slip_delta_body_y_mm = slip_dy_body_mm;
   encodeState.slip_vel_body_x_mms = slip_vel_x_mms;
   encodeState.slip_vel_body_y_mms = slip_vel_y_mms;
+  encodeState.telemetry_vel_body_x_mms = telemetry_vel_x_mms;
+  encodeState.telemetry_vel_body_y_mms = telemetry_vel_y_mms;
+  encodeState.telemetry_acc_body_x_mms2 = telemetry_acc_x_mms2;
+  encodeState.telemetry_acc_body_y_mms2 = telemetry_acc_y_mms2;
   encodeState.slip_acc_body_x_mms2 = slip_acc_x_mms2;
   encodeState.slip_acc_body_y_mms2 = slip_acc_y_mms2;
   encodeState.slip_flag = slip_flag;
@@ -888,6 +957,8 @@ void Encode_App_TaskStep(void)
   prevVelYMms = vel_y_mms;
   prevSlipVelXMms = slip_vel_x_mms;
   prevSlipVelYMms = slip_vel_y_mms;
+  prevTelemetryVelXMms = telemetry_vel_x_mms;
+  prevTelemetryVelYMms = telemetry_vel_y_mms;
 
   if (encodeStateMutex != NULL)
   {
@@ -925,18 +996,28 @@ void Encode_App_ResetPosition(void)
 
   posBodyXMm = 0.0f;
   posBodyYMm = 0.0f;
+  rawPosId1Mm = 0.0f;
+  rawPosId2Mm = 0.0f;
   prevVelXMms = 0.0f;
   prevVelYMms = 0.0f;
   prevSlipVelXMms = 0.0f;
   prevSlipVelYMms = 0.0f;
+  prevTelemetryVelXMms = 0.0f;
+  prevTelemetryVelYMms = 0.0f;
   encodeState.pos_body_x_mm = 0.0f;
   encodeState.pos_body_y_mm = 0.0f;
   encodeState.pos_world_x_mm = 0.0f;
   encodeState.pos_world_y_mm = 0.0f;
+  encodeState.raw_pos_id1_mm = 0.0f;
+  encodeState.raw_pos_id2_mm = 0.0f;
   encodeState.vel_body_x_mms = 0.0f;
   encodeState.vel_body_y_mms = 0.0f;
   encodeState.acc_body_x_mms2 = 0.0f;
   encodeState.acc_body_y_mms2 = 0.0f;
+  encodeState.telemetry_vel_body_x_mms = 0.0f;
+  encodeState.telemetry_vel_body_y_mms = 0.0f;
+  encodeState.telemetry_acc_body_x_mms2 = 0.0f;
+  encodeState.telemetry_acc_body_y_mms2 = 0.0f;
   staticLockCount[0] = 0U;
   staticLockCount[1] = 0U;
   staticUnlockCount[0] = 0U;
@@ -1263,4 +1344,11 @@ void Encode_App_Task(void *argument)
     }
   }
 }
+
+
+
+
+
+
+
 

@@ -1,4 +1,4 @@
-#include "message_app.h"
+﻿#include "message_app.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
@@ -45,9 +45,103 @@ volatile uint32_t g_rtos_idle_runtime_counter = 0U;
 volatile uint32_t g_rtos_total_runtime_counter = 0U;
 volatile uint32_t g_rtos_runtime_sample_tick = 0U;
 
-static char g_message_status_text[896];
-static char g_message_enc_cal_text[384];
+#define MESSAGE_TELEMETRY_FRAME_LEN          (38U)
+#define MESSAGE_TELEMETRY_VERSION            (0x02U)
+#define MESSAGE_TELEMETRY_TYPE_ODOMETRY      (0x01U)
+#define MESSAGE_TELEMETRY_PAYLOAD_LEN        (30U)
+#define MESSAGE_TELEMETRY_POSITION_SCALE     (100.0f)   /* 0.01 mm/LSB */
+#define MESSAGE_TELEMETRY_YAW_SCALE          (1000.0f)  /* 0.001 deg/LSB */
+#define MESSAGE_TELEMETRY_VELOCITY_SCALE     (1000.0f)  /* 0.001 mm/s/LSB */
+#define MESSAGE_TELEMETRY_ACCEL_SCALE        (1000.0f)  /* 0.001 mm/s^2/LSB */
 
+#define MESSAGE_PROTOCOL_V2_HEAD0            (0xAAU)
+#define MESSAGE_PROTOCOL_V2_HEAD1            (0x55U)
+#define MESSAGE_PROTOCOL_V2_VERSION          (0x02U)
+#define MESSAGE_PROTOCOL_V2_TYPE_COMMAND     (0x10U)
+#define MESSAGE_PROTOCOL_V2_TYPE_ACK         (0x11U)
+#define MESSAGE_PROTOCOL_V2_TYPE_STATUS      (0x12U)
+#define MESSAGE_PROTOCOL_V2_COMMAND_PAYLOAD  (7U)
+#define MESSAGE_PROTOCOL_V2_ACK_PAYLOAD      (8U)
+#define MESSAGE_PROTOCOL_V2_STATUS_PAYLOAD   (53U)
+#define MESSAGE_PROTOCOL_V2_COMMAND_LEN      (15U)
+#define MESSAGE_PROTOCOL_V2_ACK_LEN          (16U)
+#define MESSAGE_PROTOCOL_V2_STATUS_LEN       (61U)
+#define MESSAGE_PROTOCOL_V2_TAIL             (0xA5U)
+
+static uint16_t MessageApp_Crc16CcittFalse(const uint8_t *data, uint16_t len)
+{
+  uint16_t i;
+  uint8_t bit;
+  uint16_t crc = 0xFFFFU;
+
+  if (data == NULL)
+  {
+    return 0U;
+  }
+
+  for (i = 0U; i < len; i++)
+  {
+    crc ^= (uint16_t)((uint16_t)data[i] << 8U);
+    for (bit = 0U; bit < 8U; bit++)
+    {
+      crc = ((crc & 0x8000U) != 0U) ? (uint16_t)((crc << 1U) ^ 0x1021U) : (uint16_t)(crc << 1U);
+    }
+  }
+
+  return crc;
+}
+
+static int32_t MessageApp_QuantizeFloat(float value, float scale)
+{
+  float scaled = value * scale;
+
+  /* NaN 和无穷大不能进入协议，避免 -Inf 被转换成 INT32_MIN。 */
+  if ((isfinite(value) == 0) || (isfinite(scale) == 0) || (isfinite(scaled) == 0))
+  {
+    return 0;
+  }
+  if (scaled > 2147483000.0f)
+  {
+    return 2147483647;
+  }
+  if (scaled < -2147483000.0f)
+  {
+    return (-2147483647 - 1);
+  }
+
+  return (int32_t)(scaled + ((scaled >= 0.0f) ? 0.5f : -0.5f));
+}
+
+static void MessageApp_PutU16Le(uint8_t *dst, uint16_t value)
+{
+  dst[0] = (uint8_t)(value & 0xFFU);
+  dst[1] = (uint8_t)((value >> 8U) & 0xFFU);
+}
+
+static void MessageApp_PutI32Le(uint8_t *dst, int32_t value)
+{
+  uint32_t raw = (uint32_t)value;
+  dst[0] = (uint8_t)(raw & 0xFFU);
+  dst[1] = (uint8_t)((raw >> 8U) & 0xFFU);
+  dst[2] = (uint8_t)((raw >> 16U) & 0xFFU);
+  dst[3] = (uint8_t)((raw >> 24U) & 0xFFU);
+}
+
+static void MessageApp_PutU32Le(uint8_t *dst, uint32_t value)
+{
+  dst[0] = (uint8_t)(value & 0xFFU);
+  dst[1] = (uint8_t)((value >> 8U) & 0xFFU);
+  dst[2] = (uint8_t)((value >> 16U) & 0xFFU);
+  dst[3] = (uint8_t)((value >> 24U) & 0xFFU);
+}
+
+static uint32_t MessageApp_GetU32Le(const uint8_t *src)
+{
+  return ((uint32_t)src[0]) |
+         ((uint32_t)src[1] << 8U) |
+         ((uint32_t)src[2] << 16U) |
+         ((uint32_t)src[3] << 24U);
+}
 extern int Rcv_DealData(void);
 extern void Uart1_RxStart(void);
 extern volatile int32_t g_task_create_ret_imu;
@@ -67,8 +161,8 @@ extern volatile uint32_t g_encode_diag_message_task_state;
   * ???????????????????
  *
   * ???????????????????
- * 1. ͳһ���� USB / UART / CAN �յ��Ŀ������
- * 2. ��ͨ�Ų������¿ز���������д�� Flash����֤��粻����?
+ * 1. 统一锟斤拷锟斤拷 USB / UART / CAN 锟秸碉拷锟侥匡拷锟斤拷锟斤拷锟筋；
+ * 2. 锟斤拷通锟脚诧拷锟斤拷锟斤拷锟铰控诧拷锟斤拷锟斤拷锟斤拷锟斤拷写锟斤拷 Flash锟斤拷锟斤拷证锟斤拷绮伙拷锟斤拷锟?
   * ???????????????????
  */
 
@@ -86,7 +180,6 @@ extern volatile uint32_t g_encode_diag_message_task_state;
 #define MESSAGE_APP_REQ_QUEUE_LEN       (8U)
 
 /* ??????????????????? */
-#define MESSAGE_APP_USB_TX_RETRY_MS     (2U)
 
 /* ??????????????????? */
 #define MESSAGE_APP_CFG_TAG_SEND_TIME   (0x5A5AU << 16)
@@ -111,17 +204,9 @@ extern volatile uint32_t g_encode_diag_message_task_state;
 #define MESSAGE_APP_CFG_TAG_MASK        (0xFFFF0000U)
 #define MESSAGE_APP_CFG_VALUE_MASK      (0x0000FFFFU)
 
-/*
-  * ???????????????????
- * [0]=0x0F [1]=0xA5 [2]=cmd [3..6]=payload [7]=0xAA
- */
-#define MESSAGE_APP_CMD_HEAD0                 (0x0FU)
-#define MESSAGE_APP_CMD_HEAD1                 (0xA5U)
-#define MESSAGE_APP_CMD_TAIL                  (0xAAU)
-
 /* ??????????????????? */
 #define MESSAGE_APP_CMD_COMM_ENABLE           (0x01U)
-#define MESSAGE_APP_CMD_MODE_SWITCH           (0x02U)
+#define MESSAGE_APP_CMD_MODE_SWITCH           (0x02U) /* Reserved: UART-only build */
 #define MESSAGE_APP_CMD_SEND_TIME             (0x03U)
 #define MESSAGE_APP_CMD_IMU_TEMP_CTRL         (0x04U)
 #define MESSAGE_APP_CMD_GET_STATUS            (0x05U)
@@ -151,7 +236,6 @@ extern volatile uint32_t g_encode_diag_message_task_state;
 #define MESSAGE_APP_ENC_CAL_USE_ON            (0x01U)
 
 /* ??????????????????? */
-#define MESSAGE_APP_REQ_OP_SET_MODE           (0x01U)
 #define MESSAGE_APP_REQ_OP_SET_SEND_TIME      (0x02U)
 #define MESSAGE_APP_REQ_OP_SET_COMM_ENABLE    (0x03U)
 #define MESSAGE_APP_REQ_OP_SET_IMU_TEMP       (0x04U)
@@ -171,8 +255,8 @@ extern volatile uint32_t g_encode_diag_message_task_state;
 #define MESSAGE_APP_REQ_OP_SET_ENC_CALIB      (0x12U)
 #define MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE    (0x13U)
 #define MESSAGE_APP_REQ_OP_SET_DEBUG_TX       (0x14U)
+#define MESSAGE_APP_REQ_OP_UNSUPPORTED        (0xFFU)
 
-#define MESSAGE_APP_ALERT_CAN_TAG             (0xE0U)
 #define MESSAGE_APP_ALERT_ID_PLANE_UNEVEN     (0x01U)
 #define MESSAGE_APP_ALERT_ID_TOF_OVERHEIGHT   (0x02U)
 
@@ -183,9 +267,6 @@ extern volatile uint32_t g_encode_diag_message_task_state;
 #define MESSAGE_APP_MCU_REBOOT_DELAY_MS       (20U)
 
 /* ??????????????????? */
-#define MESSAGE_APP_BOOT_CAN_TAG_CORE         (0xB0U)
-#define MESSAGE_APP_BOOT_CAN_TAG_IMU          (0xB1U)
-#define MESSAGE_APP_BOOT_CAN_TAG_VERSION      (0xB2U)
 
 /* ??????????????????? */
 #define MESSAGE_APP_ACK_OK                    (0x00U)
@@ -223,15 +304,16 @@ typedef struct
   uint8_t cmd;
   uint8_t arg0;
   uint32_t value;
+  uint16_t sequence;
+  uint8_t protocol_version;
+  uint8_t reserved;
 } message_app_req_t;
 
 /* ??????????????????? */
 static QueueHandle_t g_req_queue = NULL;
 
 /* ??????????????????? */
-static uint8_t g_boot_mode_loaded = 0U;
-static message_comm_mode_t g_boot_mode = MESSAGE_COMM_UART;
-static message_comm_mode_t g_active_mode = MESSAGE_COMM_UART;
+static uint8_t g_cfg_loaded = 0U;
 
 /* ??????????????????? */
 static uint32_t g_send_time_ms = MESSAGE_APP_SEND_TIME_DEFAULT_MS;
@@ -254,8 +336,8 @@ static uint8_t g_enc_cal_use_enable_cfg = APP_ENCODE_CAL_USE_DEFAULT;
 
 /*
   * ???????????????????
- * ��Щ������Ҫ�����ڵ�������ȷ�ϣ�
- * 1. �Ƿ���ĳ��Թ���?ACK ��ң�⣻
+ * 锟斤拷些锟斤拷锟斤拷锟斤拷要锟斤拷锟斤拷锟节碉拷锟斤拷锟斤拷锟斤拷确锟较ｏ拷
+ * 1. 锟角凤拷锟斤拷某锟斤拷怨锟斤拷锟?ACK 锟斤拷遥锟解；
   * ???????????????????
   * ???????????????????
  */
@@ -280,20 +362,18 @@ static uint8_t g_cfg_writable = 1U;
 /* ??????????????????? */
 static volatile uint8_t g_early_req_valid = 0U;
 static volatile message_app_req_t g_early_req = {0};
-static volatile uint8_t g_usb_req_valid = 0U;
-static volatile message_app_req_t g_usb_req = {0};
 static uint8_t g_plane_alert_latched = 0U;
 static uint8_t g_tof_overheight_alert_latched = 0U;
 static uint8_t g_enc_cal_last_active = 0U;
 static uint8_t g_enc_cal_last_state = ENCODE_APP_CAL_STATE_IDLE;
 
 /* ??????????????????? */
-static void MessageApp_LoadBootModeInternal(void);
+static void MessageApp_LoadConfigInternal(void);
+static app_status_t MessageApp_SendUartFrame(const uint8_t *data,
+                                                   uint16_t len,
+                                                   uint32_t timeout_ms);
 static uint8_t MessageApp_AppendCfgWordNoReload(uint32_t cfg_word);
 static uint8_t MessageApp_RebuildCfgLogAndAppend(uint32_t cfg_word);
-static app_status_t MessageApp_SendBootCfgText(message_comm_mode_t mode);
-static app_status_t MessageApp_SendBootCfgCan(void) __attribute__((unused));
-static void MessageApp_TryBroadcastBootCfg(void);
 static uint8_t MessageApp_SaveEncCalibrationCfg(uint8_t valid_mask,
                                                 int16_t sin1_cnt,
                                                 int16_t cos1_cnt,
@@ -302,35 +382,13 @@ static uint8_t MessageApp_SaveEncCalibrationCfg(uint8_t valid_mask,
 static uint8_t MessageApp_SaveEncCalibrationUseCfg(uint8_t enable);
 
 
-/* ===== Validation Helpers / ����У�鸨�� ===== */
+/* ===== Validation Helpers / 锟斤拷锟斤拷校锟介辅锟斤拷 ===== */
 
 /* ??????????????????? */
-static uint8_t MessageApp_IsModeValid(uint8_t mode)
-{
-  return (mode == (uint8_t)MESSAGE_COMM_UART);
-}
-
-/* ??????????????????? */
-static uint8_t MessageApp_IsSwitchModeValid(uint8_t mode)
-{
-  return (mode == (uint8_t)MESSAGE_COMM_UART);
-}
-
 /* ??????????????????? */
 static uint8_t MessageApp_IsSourceValid(uint8_t source)
 {
-  return ((source == (uint8_t)MESSAGE_SRC_UART) ||
-          (source == (uint8_t)MESSAGE_SRC_CAN)  ||
-          (source == (uint8_t)MESSAGE_SRC_USB));
-}
-
-/* ??????????????????? */
-
-static uint8_t MessageApp_IsSwitchSourceValid(uint8_t source)
-{
-  return ((source == (uint8_t)MESSAGE_SRC_UART) ||
-          (source == (uint8_t)MESSAGE_SRC_CAN)  ||
-          (source == (uint8_t)MESSAGE_SRC_USB));
+  return (source == (uint8_t)MESSAGE_SRC_UART) ? 1U : 0U;
 }
 
 /* ??????????????????? */
@@ -366,29 +424,6 @@ static float MessageApp_GetInstallPlaneTiltDeg(const imu_app_state_t *imu_state)
                (imu_state->roll_deg * imu_state->roll_deg));
 }
 
-static app_status_t MessageApp_SendRuntimeAlertCan(uint8_t alert_id,
-                                                        uint16_t value0,
-                                                        uint16_t value1,
-                                                        uint8_t flags)
-{
-  uint8_t frame[8];
-
-  frame[0] = MESSAGE_APP_ALERT_CAN_TAG;
-  frame[1] = alert_id;
-  frame[2] = (uint8_t)(value0 & 0xFFU);
-  frame[3] = (uint8_t)((value0 >> 8) & 0xFFU);
-  frame[4] = (uint8_t)(value1 & 0xFFU);
-  frame[5] = (uint8_t)((value1 >> 8) & 0xFFU);
-  frame[6] = flags;
-  frame[7] = 0U;
-
-  return MessageApp_SendFrame(MESSAGE_COMM_CAN,
-                              MESSAGE_APP_CAN_DATA_STDID,
-                              frame,
-                              sizeof(frame),
-                              10U);
-}
-
 static void MessageApp_SendRuntimeAlertText(const char *text)
 {
   uint16_t len;
@@ -404,23 +439,13 @@ static void MessageApp_SendRuntimeAlertText(const char *text)
     return;
   }
 
-  (void)MessageApp_SendFrame(MESSAGE_COMM_UART, 0U, (const uint8_t *)text, len, 30U);
+  (void)MessageApp_SendUartFrame((const uint8_t *)text, len, 30U);
 }
 
 static void MessageApp_SendPlaneAlert(float tilt_deg)
 {
   char text[128];
   int len;
-  uint16_t tilt_cdeg = (uint16_t)(tilt_deg * 100.0f);
-  uint16_t threshold_cdeg = (uint16_t)(MESSAGE_APP_INSTALL_PLANE_WARN_DEG * 100.0f);
-
-  if (g_active_mode == MESSAGE_COMM_CAN)
-  {
-    (void)MessageApp_SendRuntimeAlertCan(MESSAGE_APP_ALERT_ID_PLANE_UNEVEN,
-                                         tilt_cdeg,
-                                         threshold_cdeg,
-                                         g_install_plane_ignore);
-  }
 
   len = snprintf(text,
                  sizeof(text),
@@ -442,14 +467,6 @@ static void MessageApp_SendTofOverheightAlert(uint16_t height_mm, uint16_t thres
 {
   char text[128];
   int len;
-
-  if (g_active_mode == MESSAGE_COMM_CAN)
-  {
-    (void)MessageApp_SendRuntimeAlertCan(MESSAGE_APP_ALERT_ID_TOF_OVERHEIGHT,
-                                         height_mm,
-                                         threshold_mm,
-                                         1U);
-  }
 
   len = snprintf(text,
                  sizeof(text),
@@ -599,20 +616,20 @@ static void MessageApp_ProcessRuntimeAlerts(void)
     g_tof_overheight_alert_latched = 0U;
   }
 }
-/* ===== Config Word Encoding/Decoding / �����ֱ����?===== */
+/* ===== Config Word Encoding/Decoding / 锟斤拷锟斤拷锟街憋拷锟斤拷锟?===== */
 
 /**
   * ???????????????????
  *
  */
-static uint8_t MessageApp_IsModeCfgWord(uint32_t cfg_word)
+static uint8_t MessageApp_IsLegacyModeCfgWord(uint32_t cfg_word)
 {
   if ((cfg_word & MESSAGE_APP_CFG_TAG_MASK) != 0U)
   {
     return 0U;
   }
 
-  return MessageApp_IsModeValid((uint8_t)cfg_word);
+  return ((cfg_word >= 1U) && (cfg_word <= 3U)) ? 1U : 0U;
 }
 
 /**
@@ -936,183 +953,134 @@ static uint32_t MessageApp_EncodePlaneFlagsCfgWord(uint8_t detect_enable, uint8_
          ((uint32_t)(ignore != 0U) << 1U);
 }
 
-/* ===== Parsing Helpers / �������� ===== */
+/* ===== Parsing Helpers / 锟斤拷锟斤拷锟斤拷锟斤拷 ===== */
 
 /**
   * ???????????????????
  *
  */
-static uint8_t MessageApp_ToUpper(uint8_t ch)
+static uint8_t MessageApp_DecodeV2Command(uint8_t cmd,
+                                          uint32_t value,
+                                          message_app_req_t *out_req)
 {
-  if ((ch >= (uint8_t)'a') && (ch <= (uint8_t)'z'))
+  out_req->cmd = cmd;
+  out_req->value = value;
+
+  switch (cmd)
   {
-    return (uint8_t)(ch - ((uint8_t)'a' - (uint8_t)'A'));
+    case MESSAGE_APP_CMD_COMM_ENABLE:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_COMM_ENABLE;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_MODE_SWITCH:
+      out_req->op = MESSAGE_APP_REQ_OP_UNSUPPORTED;
+      break;
+    case MESSAGE_APP_CMD_SEND_TIME:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_SEND_TIME;
+      break;
+    case MESSAGE_APP_CMD_IMU_TEMP_CTRL:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_IMU_TEMP;
+      out_req->arg0 = ((value & 0x80000000UL) != 0U) ? 1U : 0U;
+      out_req->value = value & 0x0000FFFFUL;
+      break;
+    case MESSAGE_APP_CMD_GET_STATUS:
+      out_req->op = MESSAGE_APP_REQ_OP_GET_STATUS;
+      break;
+    case MESSAGE_APP_CMD_IMU_CALIB:
+      out_req->op = MESSAGE_APP_REQ_OP_IMU_CALIB;
+      out_req->arg0 = (uint8_t)value;
+      break;
+    case MESSAGE_APP_CMD_IMU_REBOOT:
+      out_req->op = MESSAGE_APP_REQ_OP_IMU_REBOOT;
+      break;
+    case MESSAGE_APP_CMD_IMU_SAVE_PARAM:
+      out_req->op = MESSAGE_APP_REQ_OP_IMU_SAVE_PARAM;
+      break;
+    case MESSAGE_APP_CMD_MCU_REBOOT:
+      out_req->op = MESSAGE_APP_REQ_OP_MCU_REBOOT;
+      break;
+    case MESSAGE_APP_CMD_UART1_FORCE_TX:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_UART1_FORCE_TX;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_POSE_TEST:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_POSE_TEST;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_RECORD_START:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
+      out_req->arg0 = 1U;
+      out_req->value = 1U;
+      break;
+    case MESSAGE_APP_CMD_RECORD_STOP:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
+      out_req->arg0 = 0U;
+      out_req->value = 0U;
+      break;
+    case MESSAGE_APP_CMD_POS_CLEAR:
+      out_req->op = MESSAGE_APP_REQ_OP_CLEAR_POSITION;
+      out_req->value = 0U;
+      break;
+    case MESSAGE_APP_CMD_ENC_WHEEL_DIAMETER:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_DIAMETER;
+      break;
+    case MESSAGE_APP_CMD_TOF_MAX_HOLD_HEIGHT:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_TOF_MAX_HEIGHT;
+      break;
+    case MESSAGE_APP_CMD_PLANE_DETECT_ENABLE:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_DETECT;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_PLANE_IGNORE:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_ENC_CALIB:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CALIB;
+      out_req->arg0 = (uint8_t)value;
+      break;
+    case MESSAGE_APP_CMD_ENC_CAL_USE:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    case MESSAGE_APP_CMD_DEBUG_TX:
+      out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
+      out_req->arg0 = (value != 0U) ? 1U : 0U;
+      break;
+    default:
+      out_req->op = 0U;
+      break;
   }
-  return ch;
+  return 1U;
 }
 
-/**
-  * ???????????????????
- *
- */
-static uint8_t MessageApp_FindTokenIgnoreCase(const uint8_t *data, uint16_t len, const char *token)
-{
-  uint16_t i;
-  uint16_t j;
-  uint16_t token_len = 0U;
-
-  while (token[token_len] != '\0')
-  {
-    token_len++;
-  }
-
-  if ((data == NULL) || (len == 0U) || (token_len == 0U) || (len < token_len))
-  {
-    return 0U;
-  }
-
-  for (i = 0U; i <= (uint16_t)(len - token_len); i++)
-  {
-    uint8_t matched = 1U;
-
-    for (j = 0U; j < token_len; j++)
-    {
-      if (MessageApp_ToUpper(data[i + j]) != MessageApp_ToUpper((uint8_t)token[j]))
-      {
-        matched = 0U;
-        break;
-      }
-    }
-
-    if (matched != 0U)
-    {
-      return 1U;
-    }
-  }
-
-  return 0U;
-}
-
-/**
-  * ???????????????????
-  * ???????????????????
- * 1) Binary frame / ������֡: 0x0F 0x4D mode xx xx xx xx 0xAA
-  * ???????????????????
- * 2) Text command / 文本命令: MODE=UART or MODE=CAN
- */
-static message_comm_mode_t MessageApp_ParseSwitchModeFromPayload(const uint8_t *data, uint16_t len)
-{
-  if ((data == NULL) || (len == 0U))
-  {
-    return (message_comm_mode_t)0U;
-  }
-
-  if ((len >= 8U) && (data[0] == 0x0FU) && (data[1] == 0x4DU) && (data[7] == 0xAAU))
-  {
-    if (MessageApp_IsSwitchModeValid(data[2]) != 0U)
-    {
-      return (message_comm_mode_t)data[2];
-    }
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "MODE=UART") != 0U)
-  {
-    return MESSAGE_COMM_UART;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "MODE=CAN") != 0U)
-  {
-    return MESSAGE_COMM_UART;
-  }
-
-  return (message_comm_mode_t)0U;
-}
-
-/**
-  * ???????????????????
-  * ???????????????????
- */
-static uint8_t MessageApp_ParseU32AfterToken(const uint8_t *data,
-                                             uint16_t len,
-                                             const char *token,
-                                             uint32_t *out_value)
-{
-  uint16_t i;
-  uint16_t j;
-  uint16_t token_len = 0U;
-
-  if ((data == NULL) || (token == NULL) || (out_value == NULL) || (len == 0U))
-  {
-    return 0U;
-  }
-
-  while (token[token_len] != '\0')
-  {
-    token_len++;
-  }
-
-  if ((token_len == 0U) || (len < token_len))
-  {
-    return 0U;
-  }
-
-  for (i = 0U; i <= (uint16_t)(len - token_len); i++)
-  {
-    uint8_t matched = 1U;
-    uint32_t value = 0U;
-    uint8_t digit_found = 0U;
-
-    for (j = 0U; j < token_len; j++)
-    {
-      if (MessageApp_ToUpper(data[i + j]) != MessageApp_ToUpper((uint8_t)token[j]))
-      {
-        matched = 0U;
-        break;
-      }
-    }
-
-    if (matched == 0U)
-    {
-      continue;
-    }
-
-    j = (uint16_t)(i + token_len);
-    while ((j < len) && ((data[j] == (uint8_t)' ') || (data[j] == (uint8_t)'\t')))
-    {
-      j++;
-    }
-
-    while ((j < len) && (data[j] >= (uint8_t)'0') && (data[j] <= (uint8_t)'9'))
-    {
-      value = (value * 10U) + (uint32_t)(data[j] - (uint8_t)'0');
-      digit_found = 1U;
-      j++;
-    }
-
-    if (digit_found != 0U)
-    {
-      *out_value = value;
-      return 1U;
-    }
-  }
-
-  return 0U;
-}
-
-/**
-  * ???????????????????
- *
- */
 static uint8_t MessageApp_ParseControlCommand(const uint8_t *data,
                                               uint16_t len,
                                               message_comm_src_t source,
                                               message_app_req_t *out_req)
 {
-  uint32_t value;
-  uint16_t temp_target_cdeg = IMU_APP_TEMP_CTRL_DEFAULT_CDEG;
-  message_comm_mode_t mode;
+  uint16_t received_crc;
+  uint16_t calculated_crc;
 
-  if ((data == NULL) || (len == 0U) || (out_req == NULL))
+  if ((data == NULL) || (out_req == NULL) ||
+      (len != MESSAGE_PROTOCOL_V2_COMMAND_LEN))
+  {
+    return 0U;
+  }
+
+  if ((data[0] != MESSAGE_PROTOCOL_V2_HEAD0) ||
+      (data[1] != MESSAGE_PROTOCOL_V2_HEAD1) ||
+      (data[2] != MESSAGE_PROTOCOL_V2_VERSION) ||
+      (data[3] != MESSAGE_PROTOCOL_V2_TYPE_COMMAND) ||
+      (data[4] != MESSAGE_PROTOCOL_V2_COMMAND_PAYLOAD) ||
+      (data[14] != MESSAGE_PROTOCOL_V2_TAIL))
+  {
+    return 0U;
+  }
+
+  received_crc = (uint16_t)data[12] | ((uint16_t)data[13] << 8U);
+  calculated_crc = MessageApp_Crc16CcittFalse(&data[2], 10U);
+  if (received_crc != calculated_crc)
   {
     return 0U;
   }
@@ -1122,510 +1090,13 @@ static uint8_t MessageApp_ParseControlCommand(const uint8_t *data,
   out_req->cmd = 0U;
   out_req->arg0 = 0U;
   out_req->value = 0U;
+  out_req->sequence = (uint16_t)data[5] | ((uint16_t)data[6] << 8U);
+  out_req->protocol_version = MESSAGE_PROTOCOL_V2_VERSION;
+  out_req->reserved = 0U;
 
-  /* ??????????????????? */
-
-  if ((len >= 8U) &&
-      (data[0] == MESSAGE_APP_CMD_HEAD0) &&
-      (data[1] == MESSAGE_APP_CMD_HEAD1) &&
-      (data[7] == MESSAGE_APP_CMD_TAIL))
-  {
-    out_req->cmd = data[2];
-
-    switch (data[2])
-    {
-      case MESSAGE_APP_CMD_COMM_ENABLE:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_COMM_ENABLE;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        return 1U;
-
-      case MESSAGE_APP_CMD_MODE_SWITCH:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_MODE;
-        out_req->arg0 = data[3];
-        return 1U;
-
-      case MESSAGE_APP_CMD_SEND_TIME:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_SEND_TIME;
-        out_req->value = ((uint32_t)data[3]) |
-                         ((uint32_t)data[4] << 8) |
-                         ((uint32_t)data[5] << 16) |
-                         ((uint32_t)data[6] << 24);
-        return 1U;
-
-      case MESSAGE_APP_CMD_IMU_TEMP_CTRL:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_IMU_TEMP;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = ((uint32_t)data[4]) | ((uint32_t)data[5] << 8);
-        return 1U;
-
-      case MESSAGE_APP_CMD_GET_STATUS:
-        out_req->op = MESSAGE_APP_REQ_OP_GET_STATUS;
-        return 1U;
-
-      case MESSAGE_APP_CMD_IMU_CALIB:
-        out_req->op = MESSAGE_APP_REQ_OP_IMU_CALIB;
-        out_req->arg0 = data[3];
-        return 1U;
-
-      case MESSAGE_APP_CMD_IMU_REBOOT:
-        out_req->op = MESSAGE_APP_REQ_OP_IMU_REBOOT;
-        return 1U;
-
-      case MESSAGE_APP_CMD_IMU_SAVE_PARAM:
-        out_req->op = MESSAGE_APP_REQ_OP_IMU_SAVE_PARAM;
-        return 1U;
-
-      case MESSAGE_APP_CMD_MCU_REBOOT:
-        out_req->op = MESSAGE_APP_REQ_OP_MCU_REBOOT;
-        return 1U;
-
-      case MESSAGE_APP_CMD_UART1_FORCE_TX:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_UART1_FORCE_TX;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      case MESSAGE_APP_CMD_POSE_TEST:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_POSE_TEST;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      case MESSAGE_APP_CMD_RECORD_START:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
-        out_req->arg0 = 1U;
-        out_req->value = 1U;
-        return 1U;
-
-      case MESSAGE_APP_CMD_RECORD_STOP:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
-        out_req->arg0 = 0U;
-        out_req->value = 0U;
-        return 1U;
-
-      case MESSAGE_APP_CMD_POS_CLEAR:
-        out_req->op = MESSAGE_APP_REQ_OP_CLEAR_POSITION;
-        out_req->value = 0U;
-        return 1U;
-
-      case MESSAGE_APP_CMD_ENC_WHEEL_DIAMETER:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_DIAMETER;
-        out_req->value = ((uint32_t)data[3]) |
-                         ((uint32_t)data[4] << 8) |
-                         ((uint32_t)data[5] << 16) |
-                         ((uint32_t)data[6] << 24);
-        return 1U;
-
-      case MESSAGE_APP_CMD_TOF_MAX_HOLD_HEIGHT:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_TOF_MAX_HEIGHT;
-        out_req->value = ((uint32_t)data[3]) |
-                         ((uint32_t)data[4] << 8) |
-                         ((uint32_t)data[5] << 16) |
-                         ((uint32_t)data[6] << 24);
-        return 1U;
-
-      case MESSAGE_APP_CMD_PLANE_DETECT_ENABLE:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_DETECT;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      case MESSAGE_APP_CMD_PLANE_IGNORE:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      case MESSAGE_APP_CMD_ENC_CALIB:
-        if ((data[3] != MESSAGE_APP_ENC_CALIB_START) &&
-            (data[3] != MESSAGE_APP_ENC_CALIB_CLEAR))
-        {
-          return 0U;
-        }
-        out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CALIB;
-        out_req->arg0 = data[3];
-        out_req->value = (uint32_t)data[3];
-        return 1U;
-
-      case MESSAGE_APP_CMD_ENC_CAL_USE:
-        if ((data[3] != MESSAGE_APP_ENC_CAL_USE_OFF) &&
-            (data[3] != MESSAGE_APP_ENC_CAL_USE_ON))
-        {
-          return 0U;
-        }
-        out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      case MESSAGE_APP_CMD_DEBUG_TX:
-        out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
-        out_req->arg0 = (data[3] != 0U) ? 1U : 0U;
-        out_req->value = out_req->arg0;
-        return 1U;
-
-      default:
-        return 0U;
-    }
-  }
-
-  /* ??????????????????? */
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "COMM=ON") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_COMM_ENABLE;
-    out_req->cmd = MESSAGE_APP_CMD_COMM_ENABLE;
-    out_req->arg0 = 1U;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "COMM=OFF") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_COMM_ENABLE;
-    out_req->cmd = MESSAGE_APP_CMD_COMM_ENABLE;
-    out_req->arg0 = 0U;
-    return 1U;
-  }
-
-  mode = MessageApp_ParseSwitchModeFromPayload(data, len);
-  if (mode != (message_comm_mode_t)0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_MODE;
-    out_req->cmd = MESSAGE_APP_CMD_MODE_SWITCH;
-    out_req->arg0 = (uint8_t)mode;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "SEND_TIME=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_SEND_TIME;
-    out_req->cmd = MESSAGE_APP_CMD_SEND_TIME;
-    out_req->value = value;
-    return 1U;
-  }
-
-  if ((MessageApp_ParseU32AfterToken(data, len, "ENC_D_MM=", &value) != 0U) ||
-      (MessageApp_ParseU32AfterToken(data, len, "WHEEL_D_MM=", &value) != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_DIAMETER;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_WHEEL_DIAMETER;
-    out_req->value = value;
-    return 1U;
-  }
-
-  if ((MessageApp_ParseU32AfterToken(data, len, "H_MAX_MM=", &value) != 0U) ||
-      (MessageApp_ParseU32AfterToken(data, len, "TOF_MAX_H_MM=", &value) != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_TOF_MAX_HEIGHT;
-    out_req->cmd = MESSAGE_APP_CMD_TOF_MAX_HOLD_HEIGHT;
-    out_req->value = value;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "IMU_TEMP_EN=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_IMU_TEMP;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_TEMP_CTRL;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    MessageApp_LoadBootModeInternal();
-    temp_target_cdeg = g_imu_temp_target_cdeg_cfg;
-    out_req->value = temp_target_cdeg;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "IMU_TEMP_SET=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_IMU_TEMP;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_TEMP_CTRL;
-    out_req->arg0 = 1U;
-    out_req->value = value;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "GET=STATUS") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "STATUS?") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_GET_STATUS;
-    out_req->cmd = MESSAGE_APP_CMD_GET_STATUS;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "IMU_CALI=ACC") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_IMU_CALIB;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_CALIB;
-    out_req->arg0 = MESSAGE_APP_IMU_CALIB_ACCEL;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "IMU_CALI=GYRO") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_IMU_CALIB;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_CALIB;
-    out_req->arg0 = MESSAGE_APP_IMU_CALIB_GYRO;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "IMU_REBOOT") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_IMU_REBOOT;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_REBOOT;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "IMU_SAVE") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_IMU_SAVE_PARAM;
-    out_req->cmd = MESSAGE_APP_CMD_IMU_SAVE_PARAM;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "MCU_REBOOT") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "SYS_REBOOT") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_MCU_REBOOT;
-    out_req->cmd = MESSAGE_APP_CMD_MCU_REBOOT;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "UART1_TX=ON") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_UART1_FORCE_TX;
-    out_req->cmd = MESSAGE_APP_CMD_UART1_FORCE_TX;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "UART1_TX=OFF") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_UART1_FORCE_TX;
-    out_req->cmd = MESSAGE_APP_CMD_UART1_FORCE_TX;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "UART1_TX=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_UART1_FORCE_TX;
-    out_req->cmd = MESSAGE_APP_CMD_UART1_FORCE_TX;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "PLANE_DET=ON") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_DETECT;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_DETECT_ENABLE;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "PLANE_DET=OFF") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_DETECT;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_DETECT_ENABLE;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "PLANE_DET=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_DETECT;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_DETECT_ENABLE;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "PLANE_IGNORE=ON") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_IGNORE;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "PLANE_IGNORE=OFF") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_IGNORE;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "PLANE_IGNORE=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE;
-    out_req->cmd = MESSAGE_APP_CMD_PLANE_IGNORE;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "POSE_TEST=ON") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_POSE_TEST;
-    out_req->cmd = MESSAGE_APP_CMD_POSE_TEST;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if (MessageApp_FindTokenIgnoreCase(data, len, "POSE_TEST=OFF") != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_POSE_TEST;
-    out_req->cmd = MESSAGE_APP_CMD_POSE_TEST;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "POSE_TEST=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_POSE_TEST;
-    out_req->cmd = MESSAGE_APP_CMD_POSE_TEST;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "DEBUG_TX=ON") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "DEBUG=ON") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
-    out_req->cmd = MESSAGE_APP_CMD_DEBUG_TX;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "DEBUG_TX=OFF") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "DEBUG=OFF") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
-    out_req->cmd = MESSAGE_APP_CMD_DEBUG_TX;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "DEBUG_TX=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
-    out_req->cmd = MESSAGE_APP_CMD_DEBUG_TX;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if (MessageApp_ParseU32AfterToken(data, len, "DEBUG=", &value) != 0U)
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_DEBUG_TX;
-    out_req->cmd = MESSAGE_APP_CMD_DEBUG_TX;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "RECORD_START") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "REC_START") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "START_RECORD") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
-    out_req->cmd = MESSAGE_APP_CMD_RECORD_START;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "RECORD_STOP") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "REC_STOP") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "STOP_RECORD") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_RECORD_STREAM;
-    out_req->cmd = MESSAGE_APP_CMD_RECORD_STOP;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "ENC_CALI=START") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "ENC_CAL=START") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CALIB;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_CALIB;
-    out_req->arg0 = MESSAGE_APP_ENC_CALIB_START;
-    out_req->value = MESSAGE_APP_ENC_CALIB_START;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "ENC_CALI=CLEAR") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "ENC_CAL=CLEAR") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CALIB;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_CALIB;
-    out_req->arg0 = MESSAGE_APP_ENC_CALIB_CLEAR;
-    out_req->value = MESSAGE_APP_ENC_CALIB_CLEAR;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "ENC_CAL_USE=ON") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "ENC_CALI_USE=ON") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_CAL_USE;
-    out_req->arg0 = 1U;
-    out_req->value = 1U;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "ENC_CAL_USE=OFF") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "ENC_CALI_USE=OFF") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_CAL_USE;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  if ((MessageApp_ParseU32AfterToken(data, len, "ENC_CAL_USE=", &value) != 0U) ||
-      (MessageApp_ParseU32AfterToken(data, len, "ENC_CALI_USE=", &value) != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE;
-    out_req->cmd = MESSAGE_APP_CMD_ENC_CAL_USE;
-    out_req->arg0 = (uint8_t)((value != 0U) ? 1U : 0U);
-    out_req->value = out_req->arg0;
-    return 1U;
-  }
-
-  if ((MessageApp_FindTokenIgnoreCase(data, len, "POS_CLEAR") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "POS_ZERO") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "CLEAR_DATA") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "CLEAR_XY") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "RESET_XY") != 0U) ||
-      (MessageApp_FindTokenIgnoreCase(data, len, "XY_CLEAR") != 0U))
-  {
-    out_req->op = MESSAGE_APP_REQ_OP_CLEAR_POSITION;
-    out_req->cmd = MESSAGE_APP_CMD_POS_CLEAR;
-    out_req->arg0 = 0U;
-    out_req->value = 0U;
-    return 1U;
-  }
-
-  return 0U;
+  return MessageApp_DecodeV2Command(data[7], MessageApp_GetU32Le(&data[8]), out_req);
 }
 
-/**
-  * ???????????????????
- *
- */
 static void MessageApp_EnqueueRequest(const message_app_req_t *req)
 {
   if (req == NULL)
@@ -1640,6 +1111,9 @@ static void MessageApp_EnqueueRequest(const message_app_req_t *req)
     g_early_req.cmd = req->cmd;
     g_early_req.arg0 = req->arg0;
     g_early_req.value = req->value;
+    g_early_req.sequence = req->sequence;
+    g_early_req.protocol_version = req->protocol_version;
+    g_early_req.reserved = req->reserved;
     g_early_req_valid = 1U;
     return;
   }
@@ -1647,32 +1121,16 @@ static void MessageApp_EnqueueRequest(const message_app_req_t *req)
   (void)xQueueSend(g_req_queue, req, 0U);
 }
 
-static void MessageApp_StoreUsbRequest(const message_app_req_t *req)
-{
-  if (req == NULL)
-  {
-    return;
-  }
-
-  g_usb_req.op = req->op;
-  g_usb_req.source = req->source;
-  g_usb_req.cmd = req->cmd;
-  g_usb_req.arg0 = req->arg0;
-  g_usb_req.value = req->value;
-  g_usb_req_valid = 1U;
-}
-
-
 /**
   * ???????????????????
  *
  */
 static uint8_t MessageApp_RecordIsErased(const message_app_cfg_record_t *record)
 {
-  return ((record->cfg_word == 0xFFFFFFFFU) &&
-          (record->cfg_word_inv == 0xFFFFFFFFU) &&
-          (record->seq == 0xFFFFFFFFU) &&
-          (record->magic == 0xFFFFFFFFU));
+  return ((BSP_FLASH_IsWordErased(record->cfg_word) != 0U) &&
+          (BSP_FLASH_IsWordErased(record->cfg_word_inv) != 0U) &&
+          (BSP_FLASH_IsWordErased(record->seq) != 0U) &&
+          (BSP_FLASH_IsWordErased(record->magic) != 0U));
 }
 
 /**
@@ -1704,7 +1162,7 @@ static uint8_t MessageApp_RecordIsValid(const message_app_cfg_record_t *record)
     return 0U;
   }
 
-  if (MessageApp_IsModeCfgWord(record->cfg_word) != 0U)
+  if (MessageApp_IsLegacyModeCfgWord(record->cfg_word) != 0U)
   {
     return 1U;
   }
@@ -1769,18 +1227,6 @@ static uint8_t MessageApp_RecordIsValid(const message_app_cfg_record_t *record)
   * ???????????????????
  *
  */
-static message_comm_mode_t MessageApp_NormalizeBootMode(uint8_t raw_mode)
-{
-  if (raw_mode == (uint8_t)MESSAGE_COMM_UART)
-  {
-    return MESSAGE_COMM_UART;
-  }
-
-  /* ??????????????????? */
-
-  return MESSAGE_COMM_UART;
-}
-
 /**
   * ???????????????????
   * ???????????????????
@@ -1788,11 +1234,10 @@ static message_comm_mode_t MessageApp_NormalizeBootMode(uint8_t raw_mode)
   * ???????????????????
  *
  */
-static void MessageApp_LoadBootModeInternal(void)
+static void MessageApp_LoadConfigInternal(void)
 {
   uint32_t addr;
   uint8_t found_empty = 0U;
-  uint8_t last_mode_raw = (uint8_t)MESSAGE_COMM_UART;
   uint32_t last_send_time = MESSAGE_APP_SEND_TIME_DEFAULT_MS;
   uint8_t last_tx_enable = 1U;
   uint8_t last_imu_temp_enable = 0U;
@@ -1809,17 +1254,11 @@ static void MessageApp_LoadBootModeInternal(void)
   uint8_t last_plane_detect = APP_INSTALL_PLANE_DETECT_ENABLE;
   uint8_t last_plane_ignore = 0U;
 
-  if (g_boot_mode_loaded != 0U)
+  if (g_cfg_loaded != 0U)
   {
     return;
   }
 
-  g_boot_mode = MESSAGE_COMM_UART;
-  g_active_mode = MESSAGE_COMM_UART;
-#if (APP_CLOCK_FORCE_HSI != 0U)
-  g_boot_mode = MESSAGE_COMM_UART;
-  g_active_mode = MESSAGE_COMM_UART;
-#endif
   g_send_time_ms = MESSAGE_APP_SEND_TIME_DEFAULT_MS;
   g_send_time_next_ms = MESSAGE_APP_SEND_TIME_DEFAULT_MS;
   g_tx_enable = 1U;
@@ -1863,9 +1302,9 @@ static void MessageApp_LoadBootModeInternal(void)
       break;
     }
 
-    if (MessageApp_IsModeCfgWord(record->cfg_word) != 0U)
+    if (MessageApp_IsLegacyModeCfgWord(record->cfg_word) != 0U)
     {
-      last_mode_raw = (uint8_t)record->cfg_word;
+      /* Legacy mode record: ignored in the UART-only build. */
     }
     else if (MessageApp_DecodeSendTimeCfgWord(record->cfg_word, &last_send_time) != 0U)
     {
@@ -1930,12 +1369,6 @@ static void MessageApp_LoadBootModeInternal(void)
     g_cfg_writable = 0U;
   }
 
-  g_boot_mode = MessageApp_NormalizeBootMode(last_mode_raw);
-  g_active_mode = g_boot_mode;
-#if (APP_CLOCK_FORCE_HSI != 0U)
-  g_boot_mode = MESSAGE_COMM_UART;
-  g_active_mode = MESSAGE_COMM_UART;
-#endif
   g_send_time_ms = last_send_time;
   g_send_time_next_ms = last_send_time;
   g_tx_enable = last_tx_enable;
@@ -1955,15 +1388,7 @@ static void MessageApp_LoadBootModeInternal(void)
   g_debug_tx_enable = last_debug_tx;
   g_install_plane_detect_enable = last_plane_detect;
   g_install_plane_ignore = last_plane_ignore;
-#if (APP_MAG_ENCODER_TYPE == APP_MAG_ENCODER_TYPE_MT6826S)
-  g_enc_cal_valid_mask_cfg = 0U;
-  g_enc_cal_sin_cnt_cfg[0] = 0;
-  g_enc_cal_sin_cnt_cfg[1] = 0;
-  g_enc_cal_cos_cnt_cfg[0] = 0;
-  g_enc_cal_cos_cnt_cfg[1] = 0;
-  g_enc_cal_use_enable_cfg = 0U;
-#endif
-  g_boot_mode_loaded = 1U;
+  g_cfg_loaded = 1U;
 }
 
 /**
@@ -2004,10 +1429,10 @@ static uint8_t MessageApp_AppendCfgWordNoReload(uint32_t cfg_word)
     return 0U;
   }
 
-  if ((*((volatile uint32_t *)(g_cfg_next_addr + 0U)) != 0xFFFFFFFFU) ||
-      (*((volatile uint32_t *)(g_cfg_next_addr + 4U)) != 0xFFFFFFFFU) ||
-      (*((volatile uint32_t *)(g_cfg_next_addr + 8U)) != 0xFFFFFFFFU) ||
-      (*((volatile uint32_t *)(g_cfg_next_addr + 12U)) != 0xFFFFFFFFU))
+  if ((BSP_FLASH_IsWordErased(*((volatile uint32_t *)(g_cfg_next_addr + 0U))) == 0U) ||
+      (BSP_FLASH_IsWordErased(*((volatile uint32_t *)(g_cfg_next_addr + 4U))) == 0U) ||
+      (BSP_FLASH_IsWordErased(*((volatile uint32_t *)(g_cfg_next_addr + 8U))) == 0U) ||
+      (BSP_FLASH_IsWordErased(*((volatile uint32_t *)(g_cfg_next_addr + 12U))) == 0U))
   {
     g_cfg_writable = 0U;
     return 0U;
@@ -2059,7 +1484,7 @@ static uint8_t MessageApp_EraseCfgSector(void)
     return 0U;
   }
 
-  if (BSP_FLASH_ReadWord(MESSAGE_APP_CFG_ADDR_START) != 0xFFFFFFFFU)
+  if (BSP_FLASH_IsWordErased(BSP_FLASH_ReadWord(MESSAGE_APP_CFG_ADDR_START)) == 0U)
   {
     return 0U;
   }
@@ -2073,7 +1498,6 @@ static uint8_t MessageApp_EraseCfgSector(void)
  */
 static uint8_t MessageApp_RebuildCfgLogAndAppend(uint32_t cfg_word)
 {
-  uint32_t cached_mode_word = (uint32_t)g_boot_mode;
   uint32_t cached_send_time_word = MessageApp_EncodeSendTimeCfgWord(g_send_time_next_ms);
   uint32_t cached_tx_enable_word = MessageApp_EncodeTxEnableCfgWord(g_tx_enable);
   uint32_t cached_imu_temp_word = MessageApp_EncodeImuTempCfgWord(g_imu_temp_enable_cfg,
@@ -2100,10 +1524,6 @@ static uint8_t MessageApp_RebuildCfgLogAndAppend(uint32_t cfg_word)
   g_cfg_seq = 0U;
   g_cfg_writable = 1U;
 
-  if (MessageApp_AppendCfgWordNoReload(cached_mode_word) == 0U)
-  {
-    return 0U;
-  }
 
   if (MessageApp_AppendCfgWordNoReload(cached_send_time_word) == 0U)
   {
@@ -2130,11 +1550,6 @@ static uint8_t MessageApp_RebuildCfgLogAndAppend(uint32_t cfg_word)
     return 0U;
   }
 
-  if (MessageApp_AppendCfgWordNoReload(cached_enc_cal_valid_word) == 0U)
-  {
-    return 0U;
-  }
-
   if (MessageApp_AppendCfgWordNoReload(cached_enc_cal1_sin_word) == 0U)
   {
     return 0U;
@@ -2151,6 +1566,11 @@ static uint8_t MessageApp_RebuildCfgLogAndAppend(uint32_t cfg_word)
   }
 
   if (MessageApp_AppendCfgWordNoReload(cached_enc_cal2_cos_word) == 0U)
+  {
+    return 0U;
+  }
+
+  if (MessageApp_AppendCfgWordNoReload(cached_enc_cal_valid_word) == 0U)
   {
     return 0U;
   }
@@ -2196,7 +1616,7 @@ static uint8_t MessageApp_SaveCfgWord(uint32_t cfg_word)
 {
   g_message_cfg_save_try_cnt++;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_AppendCfgWordNoReload(cfg_word) != 0U)
   {
@@ -2228,7 +1648,7 @@ static app_status_t MessageApp_SaveBoolCfg(uint32_t tag, uint8_t *state, uint8_t
     return APP_ERROR;
   }
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
   if (*state == normalized)
   {
     return APP_OK;
@@ -2248,7 +1668,7 @@ static app_status_t MessageApp_SavePlaneFlagsCfg(uint8_t detect_enable, uint8_t 
   uint8_t normalized_detect = (detect_enable != 0U) ? 1U : 0U;
   uint8_t normalized_ignore = (ignore != 0U) ? 1U : 0U;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
   if ((g_install_plane_detect_enable == normalized_detect) &&
       (g_install_plane_ignore == normalized_ignore))
   {
@@ -2266,35 +1686,8 @@ static app_status_t MessageApp_SavePlaneFlagsCfg(uint8_t detect_enable, uint8_t 
   return APP_OK;
 }
 
-static uint8_t MessageApp_SaveBootMode(message_comm_mode_t mode)
-{
-  uint8_t ok;
-
-  MessageApp_LoadBootModeInternal();
-
-  if (MessageApp_IsSwitchModeValid((uint8_t)mode) == 0U)
-  {
-    return 0U;
-  }
-
-  if (mode == g_boot_mode)
-  {
-    return 1U;
-  }
-
-  ok = MessageApp_SaveCfgWord((uint32_t)mode);
-  if (ok != 0U)
-  {
-    /* ??????????????????? */
-
-    g_boot_mode = mode;
-  }
-
-  return ok;
-}
-
 /**
-  * ???????????????????
+  * Configuration output is fixed to UART.
  *
  */
 static uint8_t MessageApp_SaveTxEnable(uint8_t enable)
@@ -2302,7 +1695,7 @@ static uint8_t MessageApp_SaveTxEnable(uint8_t enable)
   uint8_t normalized = (enable != 0U) ? 1U : 0U;
   uint8_t ok;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_IsTxEnableValid(normalized) == 0U)
   {
@@ -2331,34 +1724,31 @@ static app_status_t MessageApp_SetRecordStreamEnable(uint8_t enable)
 
 static app_status_t MessageApp_SetDebugTxEnable(uint8_t enable)
 {
-  uint8_t normalized = (enable != 0U) ? 1U : 0U;
-
-  MessageApp_LoadBootModeInternal();
-
-  /* Diagnostic output must take effect immediately even when Flash persistence is unavailable. */
-  g_debug_tx_enable = normalized;
-  (void)MessageApp_SaveCfgWord(MessageApp_EncodeBoolCfgWord(MESSAGE_APP_CFG_TAG_DEBUG_TX,
-                                                            normalized));
-  g_debug_tx_enable = normalized;
-  return APP_OK;
+  return MessageApp_SaveBoolCfg(MESSAGE_APP_CFG_TAG_DEBUG_TX,
+                                &g_debug_tx_enable,
+                                enable);
 }
 
 static uint8_t MessageApp_SaveEncWheelDiameterCfg(uint16_t diameter_mm)
 {
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_IsEncWheelDiameterValid(diameter_mm) == 0U)
   {
     return 0U;
   }
 
-  if (diameter_mm != g_enc_wheel_diameter_mm_cfg)
+  if (diameter_mm == g_enc_wheel_diameter_mm_cfg)
   {
-    /* Runtime geometry remains adjustable even when Flash persistence is unavailable. */
-    g_enc_wheel_diameter_mm_cfg = diameter_mm;
-    (void)MessageApp_SaveCfgWord(MessageApp_EncodeEncDiameterCfgWord(diameter_mm));
+    return 1U;
   }
 
+  if (MessageApp_SaveCfgWord(MessageApp_EncodeEncDiameterCfgWord(diameter_mm)) == 0U)
+  {
+    return 0U;
+  }
+
+  g_enc_wheel_diameter_mm_cfg = diameter_mm;
   return 1U;
 }
 
@@ -2366,7 +1756,7 @@ static uint8_t MessageApp_SaveTofMaxHoldHeightCfg(uint16_t height_mm)
 {
   uint8_t ok;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_IsTofMaxHoldHeightValid(height_mm) == 0U)
   {
@@ -2399,7 +1789,7 @@ static uint8_t MessageApp_SaveEncCalibrationCfg(uint8_t valid_mask,
 {
   uint8_t normalized_mask = (uint8_t)(valid_mask & 0x03U);
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if ((normalized_mask == g_enc_cal_valid_mask_cfg) &&
       (sin1_cnt == g_enc_cal_sin_cnt_cfg[0]) &&
@@ -2410,32 +1800,42 @@ static uint8_t MessageApp_SaveEncCalibrationCfg(uint8_t valid_mask,
     return 1U;
   }
 
-  if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalValidCfgWord(normalized_mask)) == 0U)
+  /* Invalidate first. A reset during the update cannot activate partial data. */
+  if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalValidCfgWord(0U)) == 0U)
   {
     return 0U;
   }
+  g_enc_cal_valid_mask_cfg = 0U;
+
   if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalCoeffCfgWord(MESSAGE_APP_CFG_TAG_ENC_CAL1_SIN, sin1_cnt)) == 0U)
   {
     return 0U;
   }
+  g_enc_cal_sin_cnt_cfg[0] = sin1_cnt;
+
   if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalCoeffCfgWord(MESSAGE_APP_CFG_TAG_ENC_CAL1_COS, cos1_cnt)) == 0U)
   {
     return 0U;
   }
+  g_enc_cal_cos_cnt_cfg[0] = cos1_cnt;
+
   if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalCoeffCfgWord(MESSAGE_APP_CFG_TAG_ENC_CAL2_SIN, sin2_cnt)) == 0U)
   {
     return 0U;
   }
+  g_enc_cal_sin_cnt_cfg[1] = sin2_cnt;
+
   if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalCoeffCfgWord(MESSAGE_APP_CFG_TAG_ENC_CAL2_COS, cos2_cnt)) == 0U)
   {
     return 0U;
   }
-
-  g_enc_cal_valid_mask_cfg = normalized_mask;
-  g_enc_cal_sin_cnt_cfg[0] = sin1_cnt;
-  g_enc_cal_cos_cnt_cfg[0] = cos1_cnt;
-  g_enc_cal_sin_cnt_cfg[1] = sin2_cnt;
   g_enc_cal_cos_cnt_cfg[1] = cos2_cnt;
+
+  if (MessageApp_SaveCfgWord(MessageApp_EncodeEncCalValidCfgWord(normalized_mask)) == 0U)
+  {
+    return 0U;
+  }
+  g_enc_cal_valid_mask_cfg = normalized_mask;
   return 1U;
 }
 
@@ -2443,7 +1843,7 @@ static uint8_t MessageApp_SaveEncCalibrationUseCfg(uint8_t enable)
 {
   uint8_t normalized_enable = (enable != 0U) ? 1U : 0U;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (normalized_enable == g_enc_cal_use_enable_cfg)
   {
@@ -2464,7 +1864,7 @@ static uint8_t MessageApp_SaveImuTempCfg(uint8_t enable, uint16_t target_cdeg)
   uint8_t normalized_enable = (enable != 0U) ? 1U : 0U;
   uint8_t ok;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if ((MessageApp_IsTxEnableValid(normalized_enable) == 0U) ||
       (target_cdeg > IMU_APP_TEMP_CTRL_MAX_CDEG))
@@ -2492,394 +1892,102 @@ static uint8_t MessageApp_SaveImuTempCfg(uint8_t enable, uint16_t target_cdeg)
 
 /* ??????????????????? */
 
-static void MessageApp_StopCan(void)
-{
-}
-
-static void MessageApp_StartCan(void)
-{
-}
-
-/**
-  * ???????????????????
- *
- */
-static void MessageApp_ApplyBootMode(message_comm_mode_t mode)
-{
-  (void)mode;
-  MessageApp_StopCan();
-}
-
-/**
-  * ???????????????????
- *
- */
-static message_comm_mode_t MessageApp_SourceToCommMode(message_comm_src_t source) __attribute__((unused));
-static message_comm_mode_t MessageApp_SourceToCommMode(message_comm_src_t source)
-{
-  (void)source;
-  return MESSAGE_COMM_UART;
-}
-
 /**
   * ???????????????????
  *
  */
 static void MessageApp_SendAck(message_comm_src_t source,
-                               uint8_t cmd,
+                               const message_app_req_t *req,
                                uint8_t status,
                                uint8_t arg0,
                                uint32_t value)
 {
+  uint8_t frame[MESSAGE_PROTOCOL_V2_ACK_LEN];
+  uint16_t crc;
+
   (void)source;
-
-  /* Send the binary ACK and its readable explanation in one UART transaction. */
-  {
-    uint8_t ack_out[104];
-    int text_len;
-    uint16_t total_len;
-
-    ack_out[0] = 0x0FU;
-    ack_out[1] = 0x5AU;
-    ack_out[2] = cmd;
-    ack_out[3] = status;
-    ack_out[4] = arg0;
-    ack_out[5] = (uint8_t)(value & 0xFFU);
-    ack_out[6] = (uint8_t)((value >> 8) & 0xFFU);
-    ack_out[7] = 0xAAU;
-
-    text_len = snprintf((char *)&ack_out[8],
-                        sizeof(ack_out) - 8U,
-                        "ACK CMD=%u ST=%u ARG=%u VAL=%lu\r\n",
-                        (unsigned int)cmd,
-                        (unsigned int)status,
-                        (unsigned int)arg0,
-                        (unsigned long)value);
-    if (text_len < 0)
-    {
-      text_len = 0;
-    }
-    else if ((uint32_t)text_len >= (sizeof(ack_out) - 8U))
-    {
-      text_len = (int)(sizeof(ack_out) - 9U);
-    }
-
-    total_len = (uint16_t)(8U + (uint16_t)text_len);
-    (void)MessageApp_SendFrame(MESSAGE_COMM_UART, 0U, ack_out, total_len, 30U);
-  }
+  (void)arg0;
+  frame[0] = MESSAGE_PROTOCOL_V2_HEAD0;
+  frame[1] = MESSAGE_PROTOCOL_V2_HEAD1;
+  frame[2] = MESSAGE_PROTOCOL_V2_VERSION;
+  frame[3] = MESSAGE_PROTOCOL_V2_TYPE_ACK;
+  frame[4] = MESSAGE_PROTOCOL_V2_ACK_PAYLOAD;
+  MessageApp_PutU16Le(&frame[5], (req != NULL) ? req->sequence : 0U);
+  frame[7] = (req != NULL) ? req->cmd : 0U;
+  frame[8] = status;
+  MessageApp_PutU32Le(&frame[9], value);
+  crc = MessageApp_Crc16CcittFalse(&frame[2], 11U);
+  MessageApp_PutU16Le(&frame[13], crc);
+  frame[15] = MESSAGE_PROTOCOL_V2_TAIL;
+  (void)MessageApp_SendUartFrame(frame, sizeof(frame), 30U);
 }
 
-/**
-  * ???????????????????
- *
- */
-static void MessageApp_SendStatus(message_comm_src_t source)
+static void MessageApp_SendStatus(message_comm_src_t source, const message_app_req_t *req)
 {
+  uint8_t frame[MESSAGE_PROTOCOL_V2_STATUS_LEN];
   uint8_t imu_temp_enable = 0U;
   uint16_t imu_temp_target_cdeg = 0U;
   float wheel_radius_id1_mm = 0.0f;
   float wheel_radius_id2_mm = 0.0f;
-  uint16_t max_hold_height_mm = 0U;
-  float install_plane_tilt_deg = 0.0f;
-  uint32_t install_plane_tilt_cdeg;
-  uint32_t wheel_diameter_mm;
-  uint32_t cpu_idle_permille;
-  uint32_t cpu_load_permille;
-  imu_app_state_t imu_state;
+  uint16_t max_hold_height_mm;
+  uint16_t wheel_diameter_mm;
+  uint16_t crc;
   encode_app_calib_state_t cal_state;
-  uint8_t cal_flash_valid = 0U;
-
-  IMU_App_GetTempControl(&imu_temp_enable, &imu_temp_target_cdeg);
-  Encode_App_GetGeometry(&wheel_radius_id1_mm, &wheel_radius_id2_mm, NULL);
-  max_hold_height_mm = Lidar_App_GetMaxHoldHeightMm();
-  IMU_App_GetState(&imu_state);
-  Encode_App_GetCalibrationState(&cal_state);
-  cal_flash_valid = (g_enc_cal_valid_mask_cfg != 0U) ? 1U : 0U;
-  if (imu_state.data_valid != 0U)
-  {
-    install_plane_tilt_deg = MessageApp_GetInstallPlaneTiltDeg(&imu_state);
-  }
-  install_plane_tilt_cdeg = (uint32_t)((install_plane_tilt_deg * 100.0f) + 0.5f);
-  wheel_diameter_mm = (uint32_t)((wheel_radius_id1_mm + wheel_radius_id2_mm) + 0.5f);
-  cpu_idle_permille = g_rtos_cpu_idle_permille;
-  cpu_load_permille = g_rtos_cpu_load_permille;
 
   (void)source;
-  {
-    int status_len = snprintf(g_message_status_text,
-                              sizeof(g_message_status_text),
-                              "STATUS COMM=%u MODE_RUN=%u MODE_BOOT=%u SEND_CUR=%lu SEND_BOOT=%lu "
-                              "IMU_TEMP_EN=%u IMU_TEMP_CDEG=%u UART1_TX=%u POSE_TEST=%u REC_TX=%u DEBUG_TX=%u "
-                              "PLANE_DET=%u PLANE_IGN=%u PLANE_TILT=%lu.%02lu ENC_D_MM=%lu H_MAX_MM=%u "
-                              "CAL_FLASH=%u CAL_USE=%u CAL_VM=%u CAL_ST=%u CAL_FAIL=%u "
-                              "CPU_IDLE=%lu.%01lu CPU_LOAD=%lu.%01lu TASK_RET=%ld,%ld,%ld,%ld,%ld "
-                              "ENC_DLY=%lu,%lu,%lu ENC_YIELD=%lu TSTATE=%lu,%lu,%lu "
-                              "SPI_IRQ=%lu,%lu SPI_OK=%lu,%lu SPI_TO=%lu,%lu "
-                              "CFG=%lu/%u SAVE=%lu/%lu/%lu/%lu ERASE=%lu/%lu WRITE=%lu/%lu FERR=%lu "
-                              "FST=%lu FSR=0x%08lX FA=0x%08lX FD=0x%08lX FR=0x%08lX RAW=0x%08lX,0x%08lX VER=%s\r\n",
-                              (unsigned int)g_tx_enable,
-                              (unsigned int)g_active_mode,
-                              (unsigned int)g_boot_mode,
-                              (unsigned long)g_send_time_ms,
-                              (unsigned long)g_send_time_next_ms,
-                              (unsigned int)imu_temp_enable,
-                              (unsigned int)imu_temp_target_cdeg,
-                              (unsigned int)g_uart1_always_tx_enable,
-                              (unsigned int)g_pose_test_enable,
-                              (unsigned int)g_tx_enable_runtime,
-                              (unsigned int)g_debug_tx_enable,
-                              (unsigned int)g_install_plane_detect_enable,
-                              (unsigned int)g_install_plane_ignore,
-                              (unsigned long)(install_plane_tilt_cdeg / 100U),
-                              (unsigned long)(install_plane_tilt_cdeg % 100U),
-                              (unsigned long)wheel_diameter_mm,
-                              (unsigned int)max_hold_height_mm,
-                              (unsigned int)cal_flash_valid,
-                              (unsigned int)cal_state.use_enable,
-                              (unsigned int)cal_state.valid_mask,
-                              (unsigned int)cal_state.state,
-                              (unsigned int)cal_state.fail_reason,
-                              (unsigned long)(cpu_idle_permille / 10U),
-                              (unsigned long)(cpu_idle_permille % 10U),
-                              (unsigned long)(cpu_load_permille / 10U),
-                              (unsigned long)(cpu_load_permille % 10U),
-                              (long)g_task_create_ret_imu,
-                              (long)g_task_create_ret_encode,
-                              (long)g_task_create_ret_fusion,
-                              (long)g_task_create_ret_message,
-                              (long)g_task_create_ret_background,
-                              (unsigned long)g_encode_task_delay_before_tick,
-                              (unsigned long)g_encode_task_delay_after_tick,
-                              (unsigned long)g_encode_task_delay_zero_delta_count,
-                              (unsigned long)g_encode_task_forced_yield_count,
-                              (unsigned long)g_encode_diag_imu_task_state,
-                              (unsigned long)g_encode_diag_fusion_task_state,
-                              (unsigned long)g_encode_diag_message_task_state,
-                              (unsigned long)g_spi1_irq_count,
-                              (unsigned long)g_spi2_irq_count,
-                              (unsigned long)g_spi1_xfer_ok_count,
-                              (unsigned long)g_spi2_xfer_ok_count,
-                              (unsigned long)g_spi1_xfer_timeout_count,
-                              (unsigned long)g_spi2_xfer_timeout_count,
-                              (unsigned long)g_cfg_seq,
-                              (unsigned int)g_cfg_writable,
-                              (unsigned long)g_message_cfg_save_try_cnt,
-                              (unsigned long)g_message_cfg_save_direct_ok_cnt,
-                              (unsigned long)g_message_cfg_rebuild_ok_cnt,
-                              (unsigned long)g_message_cfg_save_fail_cnt,
-                              (unsigned long)g_bsp_flash_erase_try_count,
-                              (unsigned long)g_bsp_flash_erase_ok_count,
-                              (unsigned long)g_bsp_flash_write_try_count,
-                              (unsigned long)g_bsp_flash_write_ok_count,
-                              (unsigned long)g_bsp_flash_error_count,
-                              (unsigned long)g_bsp_flash_last_status,
-                              (unsigned long)g_bsp_flash_last_statr,
-                              (unsigned long)g_bsp_flash_last_addr,
-                              (unsigned long)g_bsp_flash_last_data,
-                              (unsigned long)g_bsp_flash_last_readback,
-                              (unsigned long)BSP_FLASH_ReadWord(BSP_FLASH_START_ADDR),
-                              (unsigned long)BSP_FLASH_ReadWord(BSP_FLASH_START_ADDR + 4U),
-                              MESSAGE_APP_SW_VERSION_STR);
+  IMU_App_GetTempControl(&imu_temp_enable, &imu_temp_target_cdeg);
+  Encode_App_GetGeometry(&wheel_radius_id1_mm, &wheel_radius_id2_mm, NULL);
+  Encode_App_GetCalibrationState(&cal_state);
+  max_hold_height_mm = Lidar_App_GetMaxHoldHeightMm();
+  wheel_diameter_mm = (uint16_t)((wheel_radius_id1_mm + wheel_radius_id2_mm) + 0.5f);
 
-    if (status_len > 0)
-    {
-      if ((uint16_t)status_len > (uint16_t)sizeof(g_message_status_text))
-      {
-        status_len = (int)(sizeof(g_message_status_text) - 1U);
-      }
-      (void)MessageApp_SendFrame(MESSAGE_COMM_UART, 0U, (const uint8_t *)g_message_status_text, (uint16_t)status_len, 30U);
-
-      status_len = snprintf(g_message_enc_cal_text,
-                            sizeof(g_message_enc_cal_text),
-                            "FLASHCFG SEQ=%lu WR=%u SAVE=%lu DIR=%lu REBUILD=%lu FAIL=%lu "
-                            "ERASE=%lu/%lu WRITE=%lu/%lu ERR=%lu ST=%lu SR=0x%08lX "
-                            "ADDR=0x%08lX DATA=0x%08lX READ=0x%08lX RAW0=0x%08lX RAW1=0x%08lX\r\n",
-                            (unsigned long)g_cfg_seq,
-                            (unsigned int)g_cfg_writable,
-                            (unsigned long)g_message_cfg_save_try_cnt,
-                            (unsigned long)g_message_cfg_save_direct_ok_cnt,
-                            (unsigned long)g_message_cfg_rebuild_ok_cnt,
-                            (unsigned long)g_message_cfg_save_fail_cnt,
-                            (unsigned long)g_bsp_flash_erase_try_count,
-                            (unsigned long)g_bsp_flash_erase_ok_count,
-                            (unsigned long)g_bsp_flash_write_try_count,
-                            (unsigned long)g_bsp_flash_write_ok_count,
-                            (unsigned long)g_bsp_flash_error_count,
-                            (unsigned long)g_bsp_flash_last_status,
-                            (unsigned long)g_bsp_flash_last_statr,
-                            (unsigned long)g_bsp_flash_last_addr,
-                            (unsigned long)g_bsp_flash_last_data,
-                            (unsigned long)g_bsp_flash_last_readback,
-                            (unsigned long)BSP_FLASH_ReadWord(BSP_FLASH_START_ADDR),
-                            (unsigned long)BSP_FLASH_ReadWord(BSP_FLASH_START_ADDR + 4U));
-      if (status_len > 0)
-      {
-        if ((uint16_t)status_len > (uint16_t)sizeof(g_message_enc_cal_text))
-        {
-          status_len = (int)(sizeof(g_message_enc_cal_text) - 1U);
-        }
-        (void)MessageApp_SendFrame(MESSAGE_COMM_UART,
-                                   0U,
-                                   (const uint8_t *)g_message_enc_cal_text,
-                                   (uint16_t)status_len,
-                                   30U);
-      }
-
-      status_len = snprintf(g_message_enc_cal_text,
-                            sizeof(g_message_enc_cal_text),
-                            "ENCCAL FLASH=%u USE=%u ACT=%u ST=%u FAIL=%u PEND=%u DONE=%u VMASK=%u BIN1=%lu BIN2=%lu SUM1=%lu SUM2=%lu K1S=%d K1C=%d K2S=%d K2C=%d\r\n",
-                            (unsigned int)cal_flash_valid,
-                            (unsigned int)cal_state.use_enable,
-                            (unsigned int)cal_state.active,
-                            (unsigned int)cal_state.state,
-                            (unsigned int)cal_state.fail_reason,
-                            (unsigned int)cal_state.pending_mask,
-                            (unsigned int)cal_state.done_mask,
-                            (unsigned int)cal_state.valid_mask,
-                            (unsigned long)cal_state.covered_bins_id1,
-                            (unsigned long)cal_state.covered_bins_id2,
-                            (unsigned long)cal_state.accumulated_count_id1,
-                            (unsigned long)cal_state.accumulated_count_id2,
-                            (int)cal_state.sin_corr_cnt_id1,
-                            (int)cal_state.cos_corr_cnt_id1,
-                            (int)cal_state.sin_corr_cnt_id2,
-                            (int)cal_state.cos_corr_cnt_id2);
-      if (status_len > 0)
-      {
-        if ((uint16_t)status_len > (uint16_t)sizeof(g_message_enc_cal_text))
-        {
-          status_len = (int)(sizeof(g_message_enc_cal_text) - 1U);
-        }
-        (void)MessageApp_SendFrame(MESSAGE_COMM_UART, 0U, (const uint8_t *)g_message_enc_cal_text, (uint16_t)status_len, 30U);
-      }
-    }
-  }
+  frame[0] = MESSAGE_PROTOCOL_V2_HEAD0;
+  frame[1] = MESSAGE_PROTOCOL_V2_HEAD1;
+  frame[2] = MESSAGE_PROTOCOL_V2_VERSION;
+  frame[3] = MESSAGE_PROTOCOL_V2_TYPE_STATUS;
+  frame[4] = MESSAGE_PROTOCOL_V2_STATUS_PAYLOAD;
+  MessageApp_PutU16Le(&frame[5], (req != NULL) ? req->sequence : 0U);
+  frame[7] = g_tx_enable;
+  frame[8] = (uint8_t)MESSAGE_COMM_UART;
+  frame[9] = (uint8_t)MESSAGE_COMM_UART;
+  MessageApp_PutU32Le(&frame[10], g_send_time_ms);
+  MessageApp_PutU32Le(&frame[14], g_send_time_next_ms);
+  frame[18] = imu_temp_enable;
+  MessageApp_PutU16Le(&frame[19], imu_temp_target_cdeg);
+  frame[21] = g_uart1_always_tx_enable;
+  frame[22] = g_pose_test_enable;
+  frame[23] = g_tx_enable_runtime;
+  frame[24] = g_debug_tx_enable;
+  frame[25] = g_install_plane_detect_enable;
+  frame[26] = g_install_plane_ignore;
+  MessageApp_PutU16Le(&frame[27], wheel_diameter_mm);
+  MessageApp_PutU16Le(&frame[29], max_hold_height_mm);
+  frame[31] = cal_state.use_enable;
+  frame[32] = cal_state.valid_mask;
+  MessageApp_PutU32Le(&frame[33], g_cfg_seq);
+  frame[37] = g_cfg_writable;
+  MessageApp_PutU32Le(&frame[38], g_message_cfg_save_fail_cnt);
+  MessageApp_PutU32Le(&frame[42], g_bsp_flash_last_status);
+  MessageApp_PutU32Le(&frame[46], g_bsp_flash_last_statr);
+  MessageApp_PutU32Le(&frame[50], g_bsp_flash_last_addr);
+  MessageApp_PutU32Le(&frame[54], g_bsp_flash_last_readback);
+  crc = MessageApp_Crc16CcittFalse(&frame[2], 56U);
+  MessageApp_PutU16Le(&frame[58], crc);
+  frame[60] = MESSAGE_PROTOCOL_V2_TAIL;
+  (void)MessageApp_SendUartFrame(frame, sizeof(frame), 30U);
 }
 
-static app_status_t MessageApp_SendBootCfgText(message_comm_mode_t mode)
-{
-  char boot_text[224];
-  int len;
-
-  len = snprintf(boot_text,
-                 sizeof(boot_text),
-                 "BOOTCFG VER=%s COMM=%u MODE_RUN=%u MODE_BOOT=%u SEND_CUR=%lu SEND_BOOT=%lu "
-                 "IMU_TEMP_EN=%u IMU_TEMP_CDEG=%u UART1_TX=%u POSE_TEST=%u REC_TX=%u DEBUG_TX=%u PLANE_DET=%u CFG_SEQ=%lu CFG_WR=%u\r\n",
-                 MESSAGE_APP_SW_VERSION_STR,
-                 (unsigned int)g_tx_enable,
-                 (unsigned int)g_active_mode,
-                 (unsigned int)g_boot_mode,
-                 (unsigned long)g_send_time_ms,
-                 (unsigned long)g_send_time_next_ms,
-                 (unsigned int)g_imu_temp_enable_cfg,
-                 (unsigned int)g_imu_temp_target_cdeg_cfg,
-                 (unsigned int)g_uart1_always_tx_enable,
-                 (unsigned int)g_pose_test_enable,
-                 (unsigned int)g_tx_enable_runtime,
-                 (unsigned int)g_debug_tx_enable,
-                 (unsigned int)g_install_plane_detect_enable,
-                 (unsigned long)g_cfg_seq,
-                 (unsigned int)g_cfg_writable);
-  if (len <= 0)
-  {
-    return APP_ERROR;
-  }
-  if ((uint16_t)len > (uint16_t)sizeof(boot_text))
-  {
-    len = (int)(sizeof(boot_text) - 1U);
-  }
-
-  return MessageApp_SendFrame(mode, 0U, (const uint8_t *)boot_text, (uint16_t)len, 30U);
-}
-
-static app_status_t MessageApp_SendBootCfgCan(void) __attribute__((unused));
-static app_status_t MessageApp_SendBootCfgCan(void)
-{
-  app_status_t status = APP_OK;
-  uint8_t frame[8] = {0U};
-  uint8_t need_restore = 0U;
-  uint8_t i;
-  const char *version = MESSAGE_APP_SW_VERSION_STR;
-
-  if (g_active_mode != MESSAGE_COMM_CAN)
-  {
-    MessageApp_StartCan();
-    need_restore = 1U;
-  }
-
-  frame[0] = MESSAGE_APP_BOOT_CAN_TAG_CORE;
-  frame[1] = g_tx_enable_runtime;
-  frame[2] = (uint8_t)g_active_mode;
-  frame[3] = (uint8_t)g_boot_mode;
-  frame[4] = (uint8_t)(g_send_time_ms & 0xFFU);
-  frame[5] = (uint8_t)((g_send_time_ms >> 8) & 0xFFU);
-  frame[6] = (uint8_t)(g_send_time_next_ms & 0xFFU);
-  frame[7] = (uint8_t)((g_send_time_next_ms >> 8) & 0xFFU);
-  status = MessageApp_SendFrame(MESSAGE_COMM_CAN, MESSAGE_APP_CAN_DATA_STDID, frame, sizeof(frame), 5U);
-
-  if (status == APP_OK)
-  {
-    frame[0] = MESSAGE_APP_BOOT_CAN_TAG_IMU;
-    frame[1] = g_imu_temp_enable_cfg;
-    frame[2] = (uint8_t)(g_imu_temp_target_cdeg_cfg & 0xFFU);
-    frame[3] = (uint8_t)((g_imu_temp_target_cdeg_cfg >> 8) & 0xFFU);
-    frame[4] = g_uart1_always_tx_enable;
-    frame[5] = g_pose_test_enable;
-    frame[6] = (uint8_t)(g_cfg_seq & 0xFFU);
-    frame[7] = (uint8_t)((g_cfg_seq >> 8) & 0xFFU);
-    status = MessageApp_SendFrame(MESSAGE_COMM_CAN, MESSAGE_APP_CAN_DATA_STDID, frame, sizeof(frame), 5U);
-  }
-
-  if (status == APP_OK)
-  {
-    frame[0] = MESSAGE_APP_BOOT_CAN_TAG_VERSION;
-    for (i = 1U; i < 8U; i++)
-    {
-      frame[i] = 0U;
-    }
-    for (i = 0U; (i < 7U) && (version[i] != '\0'); i++)
-    {
-      frame[i + 1U] = (uint8_t)version[i];
-    }
-    status = MessageApp_SendFrame(MESSAGE_COMM_CAN, MESSAGE_APP_CAN_DATA_STDID, frame, sizeof(frame), 5U);
-  }
-
-  if (need_restore != 0U)
-  {
-    MessageApp_StopCan();
-  }
-
-  return status;
-}
-
-static void MessageApp_TryBroadcastBootCfg(void) __attribute__((unused));
-static void MessageApp_TryBroadcastBootCfg(void)
-{
-  (void)MessageApp_SendBootCfgText(MESSAGE_COMM_UART);
-}
-/* ===== Public API / ����ӿ�?===== */
-
-message_comm_mode_t MessageApp_GetBootMode(void)
-{
-  MessageApp_LoadBootModeInternal();
-  return g_boot_mode;
-}
-
-message_comm_mode_t MessageApp_GetActiveMode(void)
-{
-  MessageApp_LoadBootModeInternal();
-  return g_active_mode;
-}
+/* ===== Public API / 锟斤拷锟斤拷涌锟?===== */
 
 uint32_t MessageApp_GetSendTimeMs(void)
 {
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
   return g_send_time_ms;
 }
 
 uint8_t MessageApp_GetTxEnable(void)
 {
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 #if (APP_MESSAGE_FORCE_TX_ENABLE != 0U)
   return 1U;
 #else
@@ -2906,7 +2014,7 @@ app_status_t MessageApp_SetSendTimeMsNextBoot(uint32_t send_time_ms)
 {
   uint8_t save_ok;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_IsSendTimeValid(send_time_ms) == 0U)
   {
@@ -2919,16 +2027,19 @@ app_status_t MessageApp_SetSendTimeMsNextBoot(uint32_t send_time_ms)
     return APP_OK;
   }
 
-  /* Apply immediately in RAM, then persist the same value to Flash. */
+  save_ok = MessageApp_SaveCfgWord(MessageApp_EncodeSendTimeCfgWord(send_time_ms));
+  if (save_ok == 0U)
+  {
+    return APP_ERROR;
+  }
+
   g_send_time_ms = send_time_ms;
   g_send_time_next_ms = send_time_ms;
-  save_ok = MessageApp_SaveCfgWord(MessageApp_EncodeSendTimeCfgWord(send_time_ms));
-
-  return (save_ok != 0U) ? APP_OK : APP_ERROR;
+  return APP_OK;
 }
 app_status_t MessageApp_SetTxEnable(uint8_t enable)
 {
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
   if (MessageApp_SaveTxEnable(enable) == 0U)
   {
@@ -2957,17 +2068,14 @@ void MessageApp_Init(void)
 {
   message_app_req_t req;
 
-  MessageApp_LoadBootModeInternal();
+  MessageApp_LoadConfigInternal();
 
-  /* Recover a reserved configuration page left with legacy or partial data. */
+  /* Preserve the last valid snapshot when a partial record is detected. */
   if (g_cfg_writable == 0U)
   {
     g_message_cfg_rebuild_try_cnt++;
-    if (MessageApp_EraseCfgSector() != 0U)
+    if (MessageApp_RebuildCfgLogAndAppend(MessageApp_EncodeSendTimeCfgWord(g_send_time_next_ms)) != 0U)
     {
-      g_cfg_next_addr = MESSAGE_APP_CFG_ADDR_START;
-      g_cfg_seq = 0U;
-      g_cfg_writable = 1U;
       g_message_cfg_rebuild_ok_cnt++;
     }
     else
@@ -2982,8 +2090,6 @@ void MessageApp_Init(void)
   {
     g_req_queue = xQueueCreate(MESSAGE_APP_REQ_QUEUE_LEN, sizeof(message_app_req_t));
   }
-
-  MessageApp_ApplyBootMode(g_active_mode);
 
   /* ??????????????????? */
 
@@ -3000,10 +2106,6 @@ void MessageApp_Init(void)
   Lidar_App_SetMaxHoldHeightMm(g_tof_max_hold_height_mm_cfg);
 
   /* ??????????????????? */
-  /* Boot broadcast is disabled during CH32 native-port bring-up. */
-  /* MessageApp_TryBroadcastBootCfg(); */
-
-  /* ??????????????????? */
 
   g_enc_cal_last_active = 0U;
   g_enc_cal_last_state = ENCODE_APP_CAL_STATE_IDLE;
@@ -3015,6 +2117,9 @@ void MessageApp_Init(void)
     req.cmd = g_early_req.cmd;
     req.arg0 = g_early_req.arg0;
     req.value = g_early_req.value;
+    req.sequence = g_early_req.sequence;
+    req.protocol_version = g_early_req.protocol_version;
+    req.reserved = g_early_req.reserved;
     (void)xQueueSend(g_req_queue, &req, 0U);
     g_early_req_valid = 0U;
   }
@@ -3030,18 +2135,7 @@ void MessageApp_Process(void)
     return;
   }
 
-  if (g_usb_req_valid != 0U)
-  {
-    req.op = g_usb_req.op;
-    req.source = g_usb_req.source;
-    req.cmd = g_usb_req.cmd;
-    req.arg0 = g_usb_req.arg0;
-    req.value = g_usb_req.value;
-    g_usb_req_valid = 0U;
-    (void)xQueueSend(g_req_queue, &req, 0U);
-  }
-
-  /* ??????????????????? */
+  /* Process queued UART configuration requests. */
 
   while (xQueueReceive(g_req_queue, &req, 0U) == pdTRUE)
   {
@@ -3057,23 +2151,6 @@ void MessageApp_Process(void)
 
     switch (req.op)
     {
-      case MESSAGE_APP_REQ_OP_SET_MODE:
-        if ((MessageApp_IsSwitchModeValid(req.arg0) == 0U) ||
-            (MessageApp_IsSwitchSourceValid(req.source) == 0U))
-        {
-          ack_status = MESSAGE_APP_ACK_INVALID_PARAM;
-        }
-        else
-        {
-          if (MessageApp_SaveBootMode((message_comm_mode_t)req.arg0) == 0U)
-          {
-            ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
-          }
-          ack_value = (uint32_t)req.arg0;
-        }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
-        break;
-
       case MESSAGE_APP_REQ_OP_SET_SEND_TIME:
         if (MessageApp_IsSendTimeValid(req.value) == 0U)
         {
@@ -3082,12 +2159,13 @@ void MessageApp_Process(void)
         else if (MessageApp_SetSendTimeMsNextBoot(req.value) != APP_OK)
         {
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
+          ack_value = g_bsp_flash_last_status;
         }
         else
         {
           ack_value = req.value;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_COMM_ENABLE:
@@ -3096,7 +2174,7 @@ void MessageApp_Process(void)
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
         ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_IMU_TEMP:
@@ -3113,12 +2191,12 @@ void MessageApp_Process(void)
         {
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_GET_STATUS:
-        MessageApp_SendStatus(source);
-        MessageApp_SendAck(source, req.cmd, MESSAGE_APP_ACK_OK, 0U, 0U);
+        MessageApp_SendStatus(source, &req);
+        MessageApp_SendAck(source, &req, MESSAGE_APP_ACK_OK, 0U, 0U);
         break;
 
       case MESSAGE_APP_REQ_OP_IMU_CALIB:
@@ -3134,28 +2212,28 @@ void MessageApp_Process(void)
         {
           ack_status = MESSAGE_APP_ACK_INVALID_PARAM;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_IMU_REBOOT:
         YB_IMU_Reboot();
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, 0U);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, 0U);
         break;
 
       case MESSAGE_APP_REQ_OP_IMU_SAVE_PARAM:
         YB_IMU_SaveParameters();
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, 0U);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, 0U);
         break;
 
       case MESSAGE_APP_REQ_OP_MCU_REBOOT:
         g_message_mcu_reboot_req_count++;
 #if (APP_MESSAGE_MCU_REBOOT_ENABLE != 0U)
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, 0U);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, 0U);
         vTaskDelay(pdMS_TO_TICKS(MESSAGE_APP_MCU_REBOOT_DELAY_MS));
         NVIC_SystemReset();
 #else
         g_message_mcu_reboot_block_count++;
-        MessageApp_SendAck(source, req.cmd, MESSAGE_APP_ACK_UNSUPPORTED, ack_arg0, 0U);
+        MessageApp_SendAck(source, &req, MESSAGE_APP_ACK_UNSUPPORTED, ack_arg0, 0U);
 #endif
         break;
 
@@ -3165,7 +2243,7 @@ void MessageApp_Process(void)
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
         ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_POSE_TEST:
@@ -3174,7 +2252,7 @@ void MessageApp_Process(void)
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
         ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_RECORD_STREAM:
@@ -3183,7 +2261,7 @@ void MessageApp_Process(void)
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
         ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_DEBUG_TX:
@@ -3192,13 +2270,13 @@ void MessageApp_Process(void)
           ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
         }
         ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_CLEAR_POSITION:
         Fusion_App_ResetPosition();
         ack_value = 0U;
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_ENC_DIAMETER:
@@ -3222,7 +2300,7 @@ void MessageApp_Process(void)
           Encode_App_SetGeometry(wheel_radius_mm, wheel_radius_mm, wheel_angle_deg);
           ack_value = req.value;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_TOF_MAX_HEIGHT:
@@ -3239,7 +2317,7 @@ void MessageApp_Process(void)
           Lidar_App_SetMaxHoldHeightMm((uint16_t)req.value);
           ack_value = req.value;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_ENC_CALIB:
@@ -3257,13 +2335,13 @@ void MessageApp_Process(void)
         }
         else if (req.arg0 == MESSAGE_APP_ENC_CALIB_CLEAR)
         {
-          Encode_App_ClearCalibration();
           if (MessageApp_SaveEncCalibrationCfg(0U, 0, 0, 0, 0) == 0U)
           {
             ack_status = MESSAGE_APP_ACK_EXEC_FAIL;
           }
           else
           {
+            Encode_App_ClearCalibration();
             g_enc_cal_last_active = 0U;
             ack_value = (uint32_t)MESSAGE_APP_ENC_CALIB_CLEAR;
           }
@@ -3272,7 +2350,7 @@ void MessageApp_Process(void)
         {
           ack_status = MESSAGE_APP_ACK_INVALID_PARAM;
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_ENC_CAL_USE:
@@ -3285,7 +2363,7 @@ void MessageApp_Process(void)
           Encode_App_SetCalibrationUseEnable(req.arg0);
           ack_value = (uint32_t)((req.arg0 != 0U) ? 1U : 0U);
         }
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_PLANE_DETECT:
@@ -3298,7 +2376,7 @@ void MessageApp_Process(void)
           g_plane_alert_latched = 0U;
         }
         ack_value = (uint32_t)g_install_plane_detect_enable;
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       case MESSAGE_APP_REQ_OP_SET_PLANE_IGNORE:
@@ -3311,41 +2389,15 @@ void MessageApp_Process(void)
           g_plane_alert_latched = 0U;
         }
         ack_value = (uint32_t)g_install_plane_ignore;
-        MessageApp_SendAck(source, req.cmd, ack_status, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, ack_status, ack_arg0, ack_value);
         break;
 
       default:
-        MessageApp_SendAck(source, req.cmd, MESSAGE_APP_ACK_UNSUPPORTED, ack_arg0, ack_value);
+        MessageApp_SendAck(source, &req, MESSAGE_APP_ACK_UNSUPPORTED, ack_arg0, ack_value);
         break;
     }
   }
   MessageApp_ProcessRuntimeAlerts();
-}
-
-void MessageApp_RequestMode(message_comm_mode_t target_mode, message_comm_src_t source)
-{
-  message_app_req_t req;
-
-  MessageApp_LoadBootModeInternal();
-
-  if (MessageApp_IsSwitchModeValid((uint8_t)target_mode) == 0U)
-  {
-    return;
-  }
-
-  if ((MessageApp_IsSourceValid((uint8_t)source) == 0U) ||
-      (MessageApp_IsSwitchSourceValid((uint8_t)source) == 0U))
-  {
-    return;
-  }
-
-  req.op = MESSAGE_APP_REQ_OP_SET_MODE;
-  req.source = (uint8_t)source;
-  req.cmd = MESSAGE_APP_CMD_MODE_SWITCH;
-  req.arg0 = (uint8_t)target_mode;
-  req.value = (uint32_t)target_mode;
-
-  MessageApp_EnqueueRequest(&req);
 }
 
 void MessageApp_OnUartRx(const uint8_t *data, uint16_t len)
@@ -3355,105 +2407,6 @@ void MessageApp_OnUartRx(const uint8_t *data, uint16_t len)
   if (MessageApp_ParseControlCommand(data, len, MESSAGE_SRC_UART, &req) != 0U)
   {
     MessageApp_EnqueueRequest(&req);
-  }
-}
-
-void MessageApp_OnUsbRx(const uint8_t *data, uint16_t len)
-{
-  static uint8_t usb_rx_line[128];
-  static uint16_t usb_rx_line_len = 0U;
-  message_app_req_t req;
-  uint16_t i;
-
-  if ((data == NULL) || (len == 0U))
-  {
-    return;
-  }
-
-  if (MessageApp_ParseControlCommand(data, len, MESSAGE_SRC_USB, &req) != 0U)
-  {
-    MessageApp_StoreUsbRequest(&req);
-    return;
-  }
-
-  for (i = 0U; i < len; i++)
-  {
-    uint8_t byte = data[i];
-
-    if ((byte == (uint8_t)'\r') || (byte == (uint8_t)'\n'))
-    {
-      if ((usb_rx_line_len > 0U) &&
-          (MessageApp_ParseControlCommand(usb_rx_line, usb_rx_line_len, MESSAGE_SRC_USB, &req) != 0U))
-      {
-        MessageApp_StoreUsbRequest(&req);
-      }
-      usb_rx_line_len = 0U;
-      continue;
-    }
-
-    if (usb_rx_line_len < (uint16_t)sizeof(usb_rx_line))
-    {
-      usb_rx_line[usb_rx_line_len++] = byte;
-    }
-    else
-    {
-      usb_rx_line_len = 0U;
-    }
-  }
-
-  if ((usb_rx_line_len > 0U) &&
-      (MessageApp_ParseControlCommand(usb_rx_line, usb_rx_line_len, MESSAGE_SRC_USB, &req) != 0U))
-  {
-    MessageApp_StoreUsbRequest(&req);
-    usb_rx_line_len = 0U;
-  }
-}
-
-void MessageApp_OnCanRx(const app_can_rx_header_t *header, const uint8_t data[8])
-{
-  message_app_req_t req;
-
-  if ((header == NULL) || (data == NULL))
-  {
-    return;
-  }
-
-  if (header->IdType != CAN_ID_STD)
-  {
-    return;
-  }
-
-  /*
-    * ???????????????????
-    * ???????????????????
-   */
-
-  if ((header->IdType == CAN_ID_STD) &&
-      (header->Identifier == MESSAGE_APP_CAN_SWITCH_STDID) &&
-      (header->DataLength >= 1U) &&
-      (MessageApp_IsSwitchModeValid(data[0]) != 0U))
-  {
-    MessageApp_RequestMode((message_comm_mode_t)data[0], MESSAGE_SRC_CAN);
-    return;
-  }
-
-  /*
-    * ???????????????????
-    * ???????????????????
-    * ???????????????????
-   */
-
-
-  if ((header->Identifier == MESSAGE_APP_CAN_SWITCH_STDID) ||
-      ((header->DataLength >= 8U) &&
-       (data[0] == MESSAGE_APP_CMD_HEAD0) &&
-       (data[1] == MESSAGE_APP_CMD_HEAD1) &&
-       (data[7] == MESSAGE_APP_CMD_TAIL)))
-  {
-    if (MessageApp_ParseControlCommand(data, header->DataLength, MESSAGE_SRC_CAN, &req) != 0U)
-    {
-      MessageApp_EnqueueRequest(&req);
-    }
   }
 }
 
@@ -3488,17 +2441,13 @@ static uint32_t MessageApp_GetUartTxTimeoutMs(uint16_t len, uint32_t timeout_ms)
 
   return (timeout_ms > min_timeout) ? timeout_ms : min_timeout;
 }
-app_status_t MessageApp_SendFrame(message_comm_mode_t mode,
-                                       uint32_t can_std_id,
-                                       const uint8_t *data,
-                                       uint16_t len,
-                                       uint32_t timeout_ms)
+static app_status_t MessageApp_SendUartFrame(const uint8_t *data,
+                                                   uint16_t len,
+                                                   uint32_t timeout_ms)
 {
   app_status_t tx_ret;
   uint32_t tx_timeout;
 
-  (void)mode;
-  (void)can_std_id;
 
   if ((data == NULL) || (len == 0U))
   {
@@ -3522,23 +2471,6 @@ app_status_t MessageApp_SendFrame(message_comm_mode_t mode,
   }
 
   return tx_ret;
-}
-
-app_status_t MessageApp_SendCurrentFrame(uint32_t can_std_id,
-                                              const uint8_t *data,
-                                              uint16_t len,
-                                              uint32_t timeout_ms)
-{
-  MessageApp_LoadBootModeInternal();
-  return MessageApp_SendFrame(MESSAGE_COMM_UART, can_std_id, data, len, timeout_ms);
-}
-
-/**
-  * ???????????????????
- *
- */
-void MessageApp_CanRxDisabledCallback(void)
-{
 }
 
 void MessageApp_DefaultTask(void *argument)
@@ -3626,10 +2558,9 @@ void MessageApp_Task(void *argument)
 #endif
   uint32_t telemetry_enable_tick = 0U;
   uint8_t telemetry_started = 0U;
+  uint16_t telemetry_sequence = 0U;
   fusion_app_state_t fusion_state;
   encode_app_state_t encode_state;
-  lidar_app_state_t lidar_state;
-  imu_app_state_t imu_state;
   int32_t pose_test_x_cm = 0;
   int32_t pose_test_y_cm = 0;
   int32_t pose_test_yaw_cdeg = 0;
@@ -3681,157 +2612,106 @@ void MessageApp_Task(void *argument)
       {
         if (MessageApp_GetTxEnable() != 0U)
         {
-          int32_t x_cm;
-          int32_t y_cm;
-          int32_t yaw_cdeg;
-          int32_t x_mm;
-          int32_t y_mm;
-          uint8_t uart1_force_tx;
-          uint8_t pose_test_enable;
-          message_comm_mode_t active_mode;
-          float yaw_rad_f32;
-          float vofa_x_mm;
-          float vofa_y_mm;
-          uint8_t vofa_frame[16];
-#if (APP_ENCODER_TEXT_DEBUG_ENABLE != 0U)
-          float encoder_debug_values[14];
-          uint8_t encoder_debug_frame[60];
-#endif
+          float protocol_x_mm;
+          float protocol_y_mm;
+          float protocol_yaw_deg;
+          float protocol_vel_body_x_mms;
+          float protocol_vel_body_y_mms;
+          float protocol_acc_body_x_mms2;
+          float protocol_acc_body_y_mms2;
+          float pose_test_yaw_deg;
+          int32_t protocol_yaw_raw;
+          int32_t protocol_y_raw;
+          int32_t protocol_x_raw;
+          float channel[7];
+          yb_imu_t raw_imu;
+          uint16_t protocol_crc;
+          uint8_t protocol_frame[MESSAGE_TELEMETRY_FRAME_LEN];
+
+          (void)memset(protocol_frame, 0, sizeof(protocol_frame));
 
           Fusion_App_GetState(&fusion_state);
           Encode_App_GetState(&encode_state);
-          Lidar_App_GetState(&lidar_state);
-          IMU_App_GetState(&imu_state);
-          x_mm = (int32_t)(fusion_state.pos_world_x_mm);
-          y_mm = (int32_t)(fusion_state.pos_world_y_mm);
-          yaw_cdeg = (int32_t)(fusion_state.yaw_deg * 100.0f);
-          x_cm = x_mm / 10;
-          y_cm = y_mm / 10;
+          IMU_App_GetRawDriverState(&raw_imu);
+          /* 对外输出使用融合层结果：编码器先完成正交坐标换算，
+           * 再由融合层依据 Yaw 转换到全局坐标。 */
+          protocol_x_mm = fusion_state.pos_world_x_mm;
+          protocol_y_mm = fusion_state.pos_world_y_mm;
+          protocol_yaw_deg = fusion_state.yaw_deg;
+          if ((isfinite(protocol_yaw_deg) == 0) && (isfinite(raw_imu.yaw) != 0))
+          {
+            protocol_yaw_deg = raw_imu.yaw;
+          }
+          protocol_vel_body_x_mms = encode_state.telemetry_vel_body_x_mms;
+          protocol_vel_body_y_mms = encode_state.telemetry_vel_body_y_mms;
+          protocol_acc_body_x_mms2 = encode_state.telemetry_acc_body_x_mms2;
+          protocol_acc_body_y_mms2 = encode_state.telemetry_acc_body_y_mms2;
 
-          if (x_cm > 32767)
-          {
-            x_cm = 32767;
-          }
-          else if (x_cm < -32768)
-          {
-            x_cm = -32768;
-          }
+          /*
+           * 统一的通道顺序：
+           * channel[0] = 全局 X，channel[1] = 全局 Y，channel[2] = YAW，
+           * channel[3] = 机体 VX，channel[4] = 机体 VY，
+           * channel[5] = 机体 AX，channel[6] = 机体 AY。
+           * 上位机仍按原有的 X/Y、速度和加速度偏移读取，因此组帧时
+           * 对应写入原协议的交换位置，避免修改上位机。 */
+          channel[0] = protocol_x_mm;
+          channel[1] = protocol_y_mm;
+          channel[2] = protocol_yaw_deg;
+          channel[3] = protocol_vel_body_x_mms;
+          channel[4] = protocol_vel_body_y_mms;
+          channel[5] = protocol_acc_body_x_mms2;
+          channel[6] = protocol_acc_body_y_mms2;
 
-          if (y_cm > 32767)
-          {
-            y_cm = 32767;
-          }
-          else if (y_cm < -32768)
-          {
-            y_cm = -32768;
-          }
-
-          if (yaw_cdeg > 32767)
-          {
-            yaw_cdeg = 32767;
-          }
-          else if (yaw_cdeg < -32768)
-          {
-            yaw_cdeg = -32768;
-          }
-
-          pose_test_enable = MessageApp_GetPoseTestEnable();
-          if (pose_test_enable != 0U)
+          if (MessageApp_GetPoseTestEnable() != 0U)
           {
             pose_test_x_cm += MESSAGE_TASK_POSE_TEST_X_STEP_CM;
             pose_test_y_cm += MESSAGE_TASK_POSE_TEST_Y_STEP_CM;
             pose_test_yaw_cdeg += MESSAGE_TASK_POSE_TEST_YAW_STEP_CDEG;
-
-            if (pose_test_x_cm > 32767)
-            {
-              pose_test_x_cm = -32768;
-            }
-            if (pose_test_y_cm > 32767)
-            {
-              pose_test_y_cm = -32768;
-            }
-            if (pose_test_yaw_cdeg > 32767)
-            {
-              pose_test_yaw_cdeg = -32768;
-            }
-
-            x_cm = pose_test_x_cm;
-            y_cm = pose_test_y_cm;
-            yaw_cdeg = pose_test_yaw_cdeg;
-            x_mm = x_cm * 10;
-            y_mm = y_cm * 10;
+            if (pose_test_x_cm > 32767) { pose_test_x_cm = -32768; }
+            if (pose_test_y_cm > 32767) { pose_test_y_cm = -32768; }
+            if (pose_test_yaw_cdeg > 32767) { pose_test_yaw_cdeg = -32768; }
+            protocol_x_mm = (float)pose_test_x_cm * 10.0f;
+            protocol_y_mm = (float)pose_test_y_cm * 10.0f;
+            pose_test_yaw_deg = (float)pose_test_yaw_cdeg * 0.01f;
+            protocol_yaw_deg = pose_test_yaw_deg;
+            channel[2] = protocol_yaw_deg;
           }
 
-          yaw_rad_f32 = fusion_state.yaw_deg * 0.01745329252f;
-          while (yaw_rad_f32 < 0.0f)
-          {
-            yaw_rad_f32 += 6.28318530718f;
-          }
-          while (yaw_rad_f32 >= 6.28318530718f)
-          {
-            yaw_rad_f32 -= 6.28318530718f;
-          }
-
-          vofa_x_mm = fusion_state.pos_world_x_mm;
-          vofa_y_mm = fusion_state.pos_world_y_mm;
-          (void)memcpy(&vofa_frame[0], &vofa_x_mm, sizeof(float));
-          (void)memcpy(&vofa_frame[4], &vofa_y_mm, sizeof(float));
-          (void)memcpy(&vofa_frame[8], &yaw_rad_f32, sizeof(float));
-          vofa_frame[12] = 0x00U;
-          vofa_frame[13] = 0x00U;
-          vofa_frame[14] = 0x80U;
-          vofa_frame[15] = 0x7FU;
-          active_mode = MESSAGE_COMM_UART;
-
-#if (APP_ENCODER_TEXT_DEBUG_ENABLE != 0U)
-          if (g_debug_tx_enable != 0U)
-          {
-            encoder_debug_values[0] = (float)magEncoder[0].angle;
-            encoder_debug_values[1] = (float)magEncoderDiag[0].last_delta_raw;
-            encoder_debug_values[2] = (float)magEncoder[0].total_angle;
-            encoder_debug_values[3] = (float)magEncoder[1].angle;
-            encoder_debug_values[4] = (float)magEncoderDiag[1].last_delta_raw;
-            encoder_debug_values[5] = (float)magEncoder[1].total_angle;
-            encoder_debug_values[6] = (float)magEncoderDiag[0].mt_crc_error_count;
-            encoder_debug_values[7] = (float)magEncoderDiag[1].mt_crc_error_count;
-            encoder_debug_values[8] = (float)magEncoderDiag[0].mt_warn_flag;
-            encoder_debug_values[9] = (float)magEncoderDiag[1].mt_warn_flag;
-            encoder_debug_values[10] = (float)magEncoderDiag[0].delta_reject_count;
-            encoder_debug_values[11] = (float)magEncoderDiag[1].delta_reject_count;
-            encoder_debug_values[12] = (float)magEncoderDiag[0].angle_valid;
-            encoder_debug_values[13] = (float)magEncoderDiag[1].angle_valid;
-            (void)memcpy(&encoder_debug_frame[0], encoder_debug_values, sizeof(encoder_debug_values));
-            encoder_debug_frame[56] = 0x00U;
-            encoder_debug_frame[57] = 0x00U;
-            encoder_debug_frame[58] = 0x80U;
-            encoder_debug_frame[59] = 0x7FU;
-            (void)MessageApp_SendCurrentFrame(0U,
-                                              encoder_debug_frame,
-                                              (uint16_t)sizeof(encoder_debug_frame),
-                                              5U);
-          }
-          else
-#endif
-          {
-            (void)MessageApp_SendCurrentFrame(0U,
-                                              vofa_frame,
-                                              (uint16_t)sizeof(vofa_frame),
-                                              5U);
-          }
-          uart1_force_tx = MessageApp_GetUart1AlwaysTxEnable();
-#if (APP_CLOCK_FORCE_HSI != 0U)
-          uart1_force_tx = 1U;
-#endif
-          if ((uart1_force_tx != 0U) &&
-              (active_mode != MESSAGE_COMM_UART))
-          {
-            (void)MessageApp_SendFrame(MESSAGE_COMM_UART,
-                                       0U,
-                                       vofa_frame,
-                                       (uint16_t)sizeof(vofa_frame),
-                                       5U);
-
-          }
+          protocol_frame[0] = 0xAAU;
+          protocol_frame[1] = 0x55U;
+          protocol_frame[2] = MESSAGE_TELEMETRY_VERSION;
+          protocol_frame[3] = MESSAGE_TELEMETRY_TYPE_ODOMETRY;
+          protocol_frame[4] = MESSAGE_TELEMETRY_PAYLOAD_LEN;
+          MessageApp_PutU16Le(&protocol_frame[5], telemetry_sequence);
+          protocol_y_raw = MessageApp_QuantizeFloat(protocol_y_mm,
+                                                     MESSAGE_TELEMETRY_POSITION_SCALE);
+          protocol_x_raw = MessageApp_QuantizeFloat(protocol_x_mm,
+                                                     MESSAGE_TELEMETRY_POSITION_SCALE);
+          /* 当前网页按兼容约定解析：字段 7 为 Y，字段 11 为 X。
+           * 这里直接写入原始累计位移，避免 channel 再次交换造成误判。 */
+          MessageApp_PutI32Le(&protocol_frame[7],
+                              protocol_y_raw);
+          MessageApp_PutI32Le(&protocol_frame[11],
+                              protocol_x_raw);
+          protocol_yaw_raw = MessageApp_QuantizeFloat(protocol_yaw_deg,
+                                                       MESSAGE_TELEMETRY_YAW_SCALE);
+          MessageApp_PutI32Le(&protocol_frame[15], protocol_yaw_raw);
+          MessageApp_PutI32Le(&protocol_frame[19],
+                              MessageApp_QuantizeFloat(channel[4], MESSAGE_TELEMETRY_VELOCITY_SCALE));
+          MessageApp_PutI32Le(&protocol_frame[23],
+                              MessageApp_QuantizeFloat(channel[3], MESSAGE_TELEMETRY_VELOCITY_SCALE));
+          MessageApp_PutI32Le(&protocol_frame[27],
+                              MessageApp_QuantizeFloat(channel[6], MESSAGE_TELEMETRY_ACCEL_SCALE));
+          MessageApp_PutI32Le(&protocol_frame[31],
+                              MessageApp_QuantizeFloat(channel[5], MESSAGE_TELEMETRY_ACCEL_SCALE));
+          protocol_crc = MessageApp_Crc16CcittFalse(&protocol_frame[2], 33U);
+          MessageApp_PutU16Le(&protocol_frame[35], protocol_crc);
+          protocol_frame[37] = 0xA5U;
+          telemetry_sequence++;
+          /* Periodic telemetry is always sent through UART1 in the fixed protocol. */
+          (void)MessageApp_SendUartFrame(protocol_frame,
+                                     (uint16_t)sizeof(protocol_frame),
+                                     5U);
         }
 
         last_send_tick = now_tick;
@@ -3841,19 +2721,3 @@ void MessageApp_Task(void *argument)
     vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
