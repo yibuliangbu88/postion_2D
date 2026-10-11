@@ -976,10 +976,15 @@ void Encode_App_GetState(encode_app_state_t *out_state)
 
   if (encodeStateMutex != NULL)
   {
-    lock_taken = xSemaphoreTake(encodeStateMutex, 0U);
+    /* The producer updates the structure field by field.  Only copy a
+     * complete snapshot while holding the producer's mutex. */
+    lock_taken = xSemaphoreTake(encodeStateMutex, portMAX_DELAY);
   }
 
-  (void)memcpy(out_state, (const void *)&encodeState, sizeof(encode_app_state_t));
+  if ((encodeStateMutex == NULL) || (lock_taken == pdTRUE))
+  {
+    *out_state = encodeState;
+  }
 
   if ((encodeStateMutex != NULL) && (lock_taken == pdTRUE))
   {

@@ -2559,8 +2559,8 @@ void MessageApp_Task(void *argument)
   uint32_t telemetry_enable_tick = 0U;
   uint8_t telemetry_started = 0U;
   uint16_t telemetry_sequence = 0U;
-  fusion_app_state_t fusion_state;
-  encode_app_state_t encode_state;
+  fusion_app_state_t fusion_state = {0};
+  encode_app_state_t encode_state = {0};
   int32_t pose_test_x_cm = 0;
   int32_t pose_test_y_cm = 0;
   int32_t pose_test_yaw_cdeg = 0;
@@ -2624,7 +2624,7 @@ void MessageApp_Task(void *argument)
           int32_t protocol_y_raw;
           int32_t protocol_x_raw;
           float channel[7];
-          yb_imu_t raw_imu;
+          yb_imu_t raw_imu = {0};
           uint16_t protocol_crc;
           uint8_t protocol_frame[MESSAGE_TELEMETRY_FRAME_LEN];
 

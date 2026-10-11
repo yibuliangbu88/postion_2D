@@ -636,6 +636,7 @@ void IMU_App_TaskStep(void)
   float body_accel_y_corr_mps2;
   uint8_t imu_static_candidate;
   uint8_t imu_static_locked;
+  BaseType_t state_lock_taken = pdFALSE;
   float accel_world_x_mps2;
   float accel_world_y_mps2;
   float accel_world_z_mps2;
@@ -649,6 +650,11 @@ void IMU_App_TaskStep(void)
   float attitude_pitch_deg;
   float attitude_roll_deg;
   float raw_yaw_delta_deg;
+
+  if (imuStateMutex != NULL)
+  {
+    state_lock_taken = xSemaphoreTake(imuStateMutex, portMAX_DELAY);
+  }
 
   IMU_App_DrainUartRx();
 
@@ -879,11 +885,6 @@ void IMU_App_TaskStep(void)
   pitch_rad_value = attitude_pitch_deg * IMU_APP_DEG2RAD;
   roll_rad_value = attitude_roll_deg * IMU_APP_DEG2RAD;
 
-  if (imuStateMutex != NULL)
-  {
-    (void)xSemaphoreTake(imuStateMutex, portMAX_DELAY);
-  }
-
   imuState.yaw_deg = attitude_yaw_deg;
   imuState.pitch_deg = attitude_pitch_deg;
   imuState.roll_deg = attitude_roll_deg;
@@ -926,7 +927,7 @@ void IMU_App_TaskStep(void)
   imuState.last_rx_tick = imuLastRxTick;
   imuState.temperature_degC = ybImu.cur_temp;
 
-  if (imuStateMutex != NULL)
+  if ((imuStateMutex != NULL) && (state_lock_taken == pdTRUE))
   {
     (void)xSemaphoreGive(imuStateMutex);
   }
@@ -1017,10 +1018,14 @@ void IMU_App_GetState(imu_app_state_t *out_state)
 #else
   if (imuStateMutex != NULL)
   {
-    lock_taken = xSemaphoreTake(imuStateMutex, 0U);
+    /* Copy only a complete producer snapshot. */
+    lock_taken = xSemaphoreTake(imuStateMutex, portMAX_DELAY);
   }
 
-  (void)memcpy(out_state, (const void *)&imuState, sizeof(imu_app_state_t));
+  if ((imuStateMutex == NULL) || (lock_taken == pdTRUE))
+  {
+    *out_state = imuState;
+  }
 
   if ((imuStateMutex != NULL) && (lock_taken == pdTRUE))
   {
@@ -1031,12 +1036,27 @@ void IMU_App_GetState(imu_app_state_t *out_state)
 
 void IMU_App_GetRawDriverState(yb_imu_t *out_imu_raw)
 {
+  BaseType_t lock_taken = pdFALSE;
+
   if (out_imu_raw == NULL)
   {
     return;
   }
 
-  (void)memcpy((void *)out_imu_raw, (const void *)&ybImu, sizeof(yb_imu_t));
+  if (imuStateMutex != NULL)
+  {
+    lock_taken = xSemaphoreTake(imuStateMutex, portMAX_DELAY);
+  }
+
+  if ((imuStateMutex == NULL) || (lock_taken == pdTRUE))
+  {
+    *out_imu_raw = ybImu;
+  }
+
+  if ((imuStateMutex != NULL) && (lock_taken == pdTRUE))
+  {
+    (void)xSemaphoreGive(imuStateMutex);
+  }
 }
 
 app_status_t IMU_App_SetTempControl(uint8_t enable, uint16_t target_temp_cdeg)

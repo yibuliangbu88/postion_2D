@@ -613,10 +613,15 @@ void Fusion_App_GetState(fusion_app_state_t *out_state)
 
   if (fusionStateMutex != NULL)
   {
-    lock_taken = xSemaphoreTake(fusionStateMutex, 0U);
+    /* The producer updates the structure field by field.  Only copy a
+     * complete snapshot while holding the producer's mutex. */
+    lock_taken = xSemaphoreTake(fusionStateMutex, portMAX_DELAY);
   }
 
-  (void)memcpy(out_state, (const void *)&fusionState, sizeof(fusion_app_state_t));
+  if ((fusionStateMutex == NULL) || (lock_taken == pdTRUE))
+  {
+    *out_state = fusionState;
+  }
 
   if ((fusionStateMutex != NULL) && (lock_taken == pdTRUE))
   {
