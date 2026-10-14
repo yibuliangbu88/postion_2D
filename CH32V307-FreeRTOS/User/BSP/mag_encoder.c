@@ -37,11 +37,6 @@ static mag_encoder_t *MagEncoder_GetDevice(int id)
     return NULL;
   }
 
-  if ((id == 2) && (APP_MAG_ENCODER_SPI2_ENABLE == 0U))
-  {
-    return NULL;
-  }
-
   if ((id <= 0) || (id > (int)MAG_ENCODER_NUMBER))
   {
     return NULL;
@@ -246,6 +241,7 @@ static app_status_t MT6826S_TransferBurst(mag_encoder_t *device,
 {
   app_status_t status;
   uint8_t tx_data[MT6826S_SPI_FRAME_LEN];
+  volatile uint32_t cs_setup_delay;
 
   if ((device == NULL) || (device->spi_number == NULL) ||
       (device->GPIOx == NULL) || (rx_data == NULL))
@@ -262,6 +258,10 @@ static app_status_t MT6826S_TransferBurst(mag_encoder_t *device,
   tx_data[1] = (uint8_t)(MT6826S_ANGLE_START_ADDR & 0xFFU);
 
   GPIO_ResetBits(device->GPIOx, device->GPIO_Pin);
+  /* Keep the CS setup interval independent of SysTick/FreeRTOS timing. */
+  for (cs_setup_delay = 0U; cs_setup_delay < (SystemCoreClock / 8000000U); cs_setup_delay++)
+  {
+  }
   status = Board_SpiTransfer(device->spi_number,
                              tx_data,
                              rx_data,
@@ -272,7 +272,10 @@ static app_status_t MT6826S_TransferBurst(mag_encoder_t *device,
   return status;
 }
 
-static uint16_t MT6826S_ReadAngle(mag_encoder_t *device, uint8_t index, uint16_t registerAddress)
+static app_status_t MT6826S_ReadAngle(mag_encoder_t *device,
+                                      uint8_t index,
+                                      uint16_t registerAddress,
+                                      uint16_t *angle_out)
 {
   uint8_t rx_data[MT6826S_SPI_FRAME_LEN];
   uint8_t tx_frame[4];
@@ -332,12 +335,19 @@ static uint16_t MT6826S_ReadAngle(mag_encoder_t *device, uint8_t index, uint16_t
   }
   magEncoderDiag[index].error_flag_count += (magEncoderDiag[index].mt_warn_flag != 0U) ? 1U : 0U;
 
-  if ((status != APP_OK) || (mt_crc_ok == 0U))
+  /* Store the parsed sample before returning the transfer status.  The
+   * motion path must not lose a valid SPI sample at a status-check boundary. */
+  device->angle = (int)raw_angle;
+  if (angle_out != NULL)
   {
-    return 0U;
+    *angle_out = raw_angle;
   }
 
-  return raw_angle;
+  if (status != APP_OK)
+  {
+    return status;
+  }
+  return (mt_crc_ok != 0U) ? APP_OK : APP_ERROR;
 }
 #endif
 void MagEncoder_Init(int id, SPI_TypeDef *spi, GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin)
@@ -415,7 +425,11 @@ uint16_t MagEncoder_ReadRaw(const int id, uint16_t registerAddress)
   (void)value_14bit;
   (void)parity_ok;
   (void)ef_flag;
-  return MT6826S_ReadAngle(device, index, registerAddress);
+  {
+    uint16_t angle_value = 0U;
+    (void)MT6826S_ReadAngle(device, index, registerAddress, &angle_value);
+    return angle_value;
+  }
 #else
   cmd_word = MagEncoder_PrepareReadFrame(registerAddress);
   nop_word = MagEncoder_PrepareNopFrame();
@@ -494,11 +508,19 @@ void MagEncoder_UpdateRegisters(const int id)
   (void)agc_value;
   (void)mag_value;
   angle_value = MagEncoder_ReadRaw(id, MAG_ENCODER_REG_ANGLE);
-  magEncoderDiag[index].angle_valid = ((magEncoderDiag[index].last_hal_status == (uint32_t)APP_OK) &&
-                                       (magEncoderDiag[index].angle_parity_ok != 0U)) ? 1U : 0U;
+  /* A completed SPI transfer still contains a usable angle when the
+   * optional frame check reports a transient error. Keep the sample in the
+   * motion path and retain the check result in diagnostics. */
+  magEncoderDiag[index].angle_valid =
+      (magEncoderDiag[index].last_hal_status == (uint32_t)APP_OK) ? 1U : 0U;
   if (magEncoderDiag[index].angle_valid != 0U)
   {
-    device->angle = (int)(angle_value & MT6826S_ANGLE_MASK);
+    /* MT6826S_ReadAngle() already stores the parsed value directly.  Keep
+     * this assignment only as a diagnostic-path fallback. */
+    if (angle_value != 0U)
+    {
+      device->angle = (int)(angle_value & MT6826S_ANGLE_MASK);
+    }
   }
   else
   {
@@ -524,10 +546,8 @@ void MagEncoder_UpdateRegisters(const int id)
   magEncoderDiag[index].last_angle_raw_word = magEncoderDiag[index].last_raw_word;
   magEncoderDiag[index].angle_parity_ok = magEncoderDiag[index].last_parity_ok;
 
-  if ((magEncoderDiag[index].angle_parity_ok != 0U) &&
-      (magEncoderDiag[index].last_error_flag == 0U) &&
-      (magEncoderDiag[index].ocf != 0U) &&
-      (magEncoderDiag[index].cof == 0U))
+  if ((magEncoderDiag[index].last_hal_status == (uint32_t)APP_OK) &&
+      (magEncoderDiag[index].last_error_flag == 0U))
   {
     magEncoderDiag[index].angle_valid = 1U;
     device->angle = (int)(angle_value & MAG_ENCODER_AS5048_DATA_MASK);

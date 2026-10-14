@@ -49,10 +49,10 @@ volatile uint32_t g_rtos_runtime_sample_tick = 0U;
 #define MESSAGE_TELEMETRY_VERSION            (0x02U)
 #define MESSAGE_TELEMETRY_TYPE_ODOMETRY      (0x01U)
 #define MESSAGE_TELEMETRY_PAYLOAD_LEN        (30U)
-#define MESSAGE_TELEMETRY_POSITION_SCALE     (100.0f)   /* 0.01 mm/LSB */
-#define MESSAGE_TELEMETRY_YAW_SCALE          (1000.0f)  /* 0.001 deg/LSB */
-#define MESSAGE_TELEMETRY_VELOCITY_SCALE     (1000.0f)  /* 0.001 mm/s/LSB */
-#define MESSAGE_TELEMETRY_ACCEL_SCALE        (1000.0f)  /* 0.001 mm/s^2/LSB */
+#define MESSAGE_TELEMETRY_POSITION_SCALE     (100U)      /* mm * 100 */
+#define MESSAGE_TELEMETRY_YAW_SCALE          (1000U)  /* deg * 1e6 */
+#define MESSAGE_TELEMETRY_VELOCITY_SCALE     (1000U)  /* mm/s * 1e6 */
+#define MESSAGE_TELEMETRY_ACCEL_SCALE        (1000U)  /* mm/s^2 * 1e6 */
 
 #define MESSAGE_PROTOCOL_V2_HEAD0            (0xAAU)
 #define MESSAGE_PROTOCOL_V2_HEAD1            (0x55U)
@@ -91,25 +91,37 @@ static uint16_t MessageApp_Crc16CcittFalse(const uint8_t *data, uint16_t len)
   return crc;
 }
 
-static int32_t MessageApp_QuantizeFloat(float value, float scale)
+static int32_t MessageApp_QuantizeFloat(const float *value_ptr, uint32_t scale)
 {
-  float scaled = value * scale;
+  float value;
+  float scaled;
 
-  /* NaN 和无穷大不能进入协议，避免 -Inf 被转换成 INT32_MIN。 */
-  if ((isfinite(value) == 0) || (isfinite(scale) == 0) || (isfinite(scaled) == 0))
+  if (value_ptr == NULL)
   {
     return 0;
   }
-  if (scaled > 2147483000.0f)
+  value = *value_ptr;
+
+  /* Comparisons also reject NaN; bounds reject infinities before casting. */
+  if ((value != value) ||
+      (value > 3.0e30f) || (value < -3.0e30f) ||
+      (scale > 3000000000UL))
+  {
+    return 0;
+  }
+
+  scaled = value * (float)scale;
+
+  if ((scaled != scaled) || (scaled >= 2147483000.0f))
   {
     return 2147483647;
   }
-  if (scaled < -2147483000.0f)
+  if (scaled <= -2147483000.0f)
   {
     return (-2147483647 - 1);
   }
 
-  return (int32_t)(scaled + ((scaled >= 0.0f) ? 0.5f : -0.5f));
+  return (int32_t)((scaled >= 0.0f) ? (scaled + 0.5f) : (scaled - 0.5f));
 }
 
 static void MessageApp_PutU16Le(uint8_t *dst, uint16_t value)
@@ -2548,14 +2560,6 @@ void MessageApp_DefaultTask(void *argument)
     vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
-
-void MessageApp_Task(void *argument)
-{
-  uint32_t send_time_ms;
-  uint32_t last_send_tick = 0U;
-#if (APP_MESSAGE_ASCII_HEARTBEAT_ENABLE != 0U)
-  uint32_t last_ascii_hb_tick = 0U;
-#endif
   uint32_t telemetry_enable_tick = 0U;
   uint8_t telemetry_started = 0U;
   uint16_t telemetry_sequence = 0U;
@@ -2564,6 +2568,29 @@ void MessageApp_Task(void *argument)
   int32_t pose_test_x_cm = 0;
   int32_t pose_test_y_cm = 0;
   int32_t pose_test_yaw_cdeg = 0;
+void MessageApp_Task(void *argument)
+{
+  uint32_t send_time_ms;
+  uint32_t last_send_tick = 0U;
+#if (APP_MESSAGE_ASCII_HEARTBEAT_ENABLE != 0U)
+  uint32_t last_ascii_hb_tick = 0U;
+#endif
+  float protocol_x_mm;
+  float protocol_y_mm;
+  float protocol_yaw_deg;
+  float protocol_vel_body_x_mms;
+  float protocol_vel_body_y_mms;
+  float protocol_acc_body_x_mms2;
+  float protocol_acc_body_y_mms2;
+  float pose_test_yaw_deg;
+  int32_t protocol_yaw_raw;
+  int32_t protocol_y_raw;
+  int32_t protocol_x_raw;
+  float channel[7];
+  yb_imu_t raw_imu = {0};
+  uint16_t protocol_crc;
+  uint8_t protocol_frame[MESSAGE_TELEMETRY_FRAME_LEN];
+
 
   (void)argument;
 
@@ -2612,21 +2639,6 @@ void MessageApp_Task(void *argument)
       {
         if (MessageApp_GetTxEnable() != 0U)
         {
-          float protocol_x_mm;
-          float protocol_y_mm;
-          float protocol_yaw_deg;
-          float protocol_vel_body_x_mms;
-          float protocol_vel_body_y_mms;
-          float protocol_acc_body_x_mms2;
-          float protocol_acc_body_y_mms2;
-          float pose_test_yaw_deg;
-          int32_t protocol_yaw_raw;
-          int32_t protocol_y_raw;
-          int32_t protocol_x_raw;
-          float channel[7];
-          yb_imu_t raw_imu = {0};
-          uint16_t protocol_crc;
-          uint8_t protocol_frame[MESSAGE_TELEMETRY_FRAME_LEN];
 
           (void)memset(protocol_frame, 0, sizeof(protocol_frame));
 
@@ -2642,6 +2654,9 @@ void MessageApp_Task(void *argument)
           {
             protocol_yaw_deg = raw_imu.yaw;
           }
+          /* Telemetry must use the direct magnetic-encoder derivatives.  The
+           * canonical fields may be deadbanded/fused and are not the raw
+           * encoder rate requested by the V2 channels. */
           protocol_vel_body_x_mms = encode_state.telemetry_vel_body_x_mms;
           protocol_vel_body_y_mms = encode_state.telemetry_vel_body_y_mms;
           protocol_acc_body_x_mms2 = encode_state.telemetry_acc_body_x_mms2;
@@ -2683,9 +2698,9 @@ void MessageApp_Task(void *argument)
           protocol_frame[3] = MESSAGE_TELEMETRY_TYPE_ODOMETRY;
           protocol_frame[4] = MESSAGE_TELEMETRY_PAYLOAD_LEN;
           MessageApp_PutU16Le(&protocol_frame[5], telemetry_sequence);
-          protocol_y_raw = MessageApp_QuantizeFloat(protocol_y_mm,
+          protocol_y_raw = MessageApp_QuantizeFloat(&protocol_y_mm,
                                                      MESSAGE_TELEMETRY_POSITION_SCALE);
-          protocol_x_raw = MessageApp_QuantizeFloat(protocol_x_mm,
+          protocol_x_raw = MessageApp_QuantizeFloat(&protocol_x_mm,
                                                      MESSAGE_TELEMETRY_POSITION_SCALE);
           /* 当前网页按兼容约定解析：字段 7 为 Y，字段 11 为 X。
            * 这里直接写入原始累计位移，避免 channel 再次交换造成误判。 */
@@ -2693,17 +2708,17 @@ void MessageApp_Task(void *argument)
                               protocol_y_raw);
           MessageApp_PutI32Le(&protocol_frame[11],
                               protocol_x_raw);
-          protocol_yaw_raw = MessageApp_QuantizeFloat(protocol_yaw_deg,
+          protocol_yaw_raw = MessageApp_QuantizeFloat(&protocol_yaw_deg,
                                                        MESSAGE_TELEMETRY_YAW_SCALE);
           MessageApp_PutI32Le(&protocol_frame[15], protocol_yaw_raw);
           MessageApp_PutI32Le(&protocol_frame[19],
-                              MessageApp_QuantizeFloat(channel[4], MESSAGE_TELEMETRY_VELOCITY_SCALE));
+                              MessageApp_QuantizeFloat(&channel[4], MESSAGE_TELEMETRY_VELOCITY_SCALE));
           MessageApp_PutI32Le(&protocol_frame[23],
-                              MessageApp_QuantizeFloat(channel[3], MESSAGE_TELEMETRY_VELOCITY_SCALE));
+                              MessageApp_QuantizeFloat(&channel[3], MESSAGE_TELEMETRY_VELOCITY_SCALE));
           MessageApp_PutI32Le(&protocol_frame[27],
-                              MessageApp_QuantizeFloat(channel[6], MESSAGE_TELEMETRY_ACCEL_SCALE));
+                              MessageApp_QuantizeFloat(&channel[6], MESSAGE_TELEMETRY_ACCEL_SCALE));
           MessageApp_PutI32Le(&protocol_frame[31],
-                              MessageApp_QuantizeFloat(channel[5], MESSAGE_TELEMETRY_ACCEL_SCALE));
+                              MessageApp_QuantizeFloat(&channel[5], MESSAGE_TELEMETRY_ACCEL_SCALE));
           protocol_crc = MessageApp_Crc16CcittFalse(&protocol_frame[2], 33U);
           MessageApp_PutU16Le(&protocol_frame[35], protocol_crc);
           protocol_frame[37] = 0xA5U;

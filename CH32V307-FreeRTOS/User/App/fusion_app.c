@@ -620,7 +620,40 @@ void Fusion_App_GetState(fusion_app_state_t *out_state)
 
   if ((fusionStateMutex == NULL) || (lock_taken == pdTRUE))
   {
-    *out_state = fusionState;
+    out_state->yaw_deg = fusionState.yaw_deg;
+    out_state->pitch_deg = fusionState.pitch_deg;
+    out_state->roll_deg = fusionState.roll_deg;
+    out_state->accel_world_x_mps2 = fusionState.accel_world_x_mps2;
+    out_state->accel_world_y_mps2 = fusionState.accel_world_y_mps2;
+    out_state->accel_world_z_mps2 = fusionState.accel_world_z_mps2;
+    out_state->ground_distance_raw_mm = fusionState.ground_distance_raw_mm;
+    out_state->ground_distance_mm = fusionState.ground_distance_mm;
+    out_state->ground_valid = fusionState.ground_valid;
+    out_state->ground_height_fused_mm = fusionState.ground_height_fused_mm;
+    out_state->vertical_vel_mms = fusionState.vertical_vel_mms;
+    out_state->delta_height_mm = fusionState.delta_height_mm;
+    out_state->terrain_scale = fusionState.terrain_scale;
+    out_state->delta_body_x_comp_mm = fusionState.delta_body_x_comp_mm;
+    out_state->delta_body_y_comp_mm = fusionState.delta_body_y_comp_mm;
+    out_state->vel_world_x_enc_mms = fusionState.vel_world_x_enc_mms;
+    out_state->vel_world_y_enc_mms = fusionState.vel_world_y_enc_mms;
+    out_state->vel_world_x_imu_mms = fusionState.vel_world_x_imu_mms;
+    out_state->vel_world_y_imu_mms = fusionState.vel_world_y_imu_mms;
+    out_state->vel_world_x_fused_mms = fusionState.vel_world_x_fused_mms;
+    out_state->vel_world_y_fused_mms = fusionState.vel_world_y_fused_mms;
+    out_state->vel_body_x_mms = fusionState.vel_body_x_mms;
+    out_state->vel_body_y_mms = fusionState.vel_body_y_mms;
+    out_state->pos_world_x_mm = fusionState.pos_world_x_mm;
+    out_state->pos_world_y_mm = fusionState.pos_world_y_mm;
+    out_state->vel_residual_mms = fusionState.vel_residual_mms;
+    out_state->acc_residual_mms2 = fusionState.acc_residual_mms2;
+    out_state->slip_score = fusionState.slip_score;
+    out_state->encoder_weight = fusionState.encoder_weight;
+    out_state->slip_flag = fusionState.slip_flag;
+    out_state->slip_x_active = fusionState.slip_x_active;
+    out_state->slip_y_active = fusionState.slip_y_active;
+    out_state->motion_state = fusionState.motion_state;
+    out_state->update_tick = fusionState.update_tick;
   }
 
   if ((fusionStateMutex != NULL) && (lock_taken == pdTRUE))

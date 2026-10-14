@@ -655,8 +655,6 @@ void Encode_App_TaskStep(void)
   float slip_vel_y_mms;
   float slip_acc_x_mms2;
   float slip_acc_y_mms2;
-  float telemetry_dx_body_mm;
-  float telemetry_dy_body_mm;
   float telemetry_vel_x_mms;
   float telemetry_vel_y_mms;
   float telemetry_acc_x_mms2;
@@ -666,6 +664,8 @@ void Encode_App_TaskStep(void)
   float raw_d2_mm;
   float telemetry_d1_mm;
   float telemetry_d2_mm;
+  float telemetry_body_d1_mm;
+  float telemetry_body_d2_mm;
   uint8_t static_lock_active_x;
   uint8_t static_lock_active_y;
   uint16_t raw_angle_cnt_id1 = 0U;
@@ -728,12 +728,12 @@ void Encode_App_TaskStep(void)
   }
   MagEncoder_UpdateDelta(ENCODE_APP_SENSOR_ID_1);
   raw1 = Encode_App_NormalizeDeltaCount(magEncoder[ENCODE_APP_SENSOR_ID_1 - 1].delta_dis);
+  raw1 = Encode_App_ApplyMaxStepCount(raw1);
   Encode_App_UpdateCalibrationSample(ENCODE_APP_SENSOR_ID_1 - 1U,
                                      raw_angle_cnt_id1,
                                      raw1,
                                      raw_angle_valid_id1);
   Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_1 - 1U);
-  raw1 = Encode_App_ApplyMaxStepCount(raw1);
   raw1_unfiltered = raw1;
   raw1 = Encode_App_ApplyDeadbandCount(raw1);
 #endif
@@ -747,12 +747,12 @@ void Encode_App_TaskStep(void)
   }
   MagEncoder_UpdateDelta(ENCODE_APP_SENSOR_ID_2);
   raw2 = Encode_App_NormalizeDeltaCount(magEncoder[ENCODE_APP_SENSOR_ID_2 - 1].delta_dis);
+  raw2 = Encode_App_ApplyMaxStepCount(raw2);
   Encode_App_UpdateCalibrationSample(ENCODE_APP_SENSOR_ID_2 - 1U,
                                      raw_angle_cnt_id2,
                                      raw2,
                                      raw_angle_valid_id2);
   Encode_App_TryFinalizeCalibration(ENCODE_APP_SENSOR_ID_2 - 1U);
-  raw2 = Encode_App_ApplyMaxStepCount(raw2);
   raw2_unfiltered = raw2;
   raw2 = Encode_App_ApplyDeadbandCount(raw2);
 #endif
@@ -772,12 +772,18 @@ void Encode_App_TaskStep(void)
 
   /* 锟津滑硷拷獗ｏ拷锟斤拷锟斤拷锟斤拷锟斤拷前锟斤拷位锟斤拷锟斤拷路锟斤拷锟斤拷锟斤拷锟斤拷锟叫∥伙拷票锟斤拷锟角把癸拷恪?*/
   Encode_App_AuxToBody(raw_d1_mm, raw_d2_mm, &slip_dx_body_mm, &slip_dy_body_mm);
-  /* Separate telemetry path: use the post-step-limit, pre-deadband counts. */
+  /* Convert the raw encoder count deltas to wheel travel, transform them to
+   * body X/Y, then differentiate using the measured encoder-task interval. */
   telemetry_d1_mm = ((float)raw1_unfiltered) * mm_per_count_id1 * ENCODE_APP_SENSOR1_SIGN;
   telemetry_d2_mm = ((float)raw2_unfiltered) * mm_per_count_id2 * ENCODE_APP_SENSOR2_SIGN;
-  Encode_App_AuxToBody(telemetry_d1_mm, telemetry_d2_mm, &telemetry_dx_body_mm, &telemetry_dy_body_mm);
-  telemetry_vel_x_mms = telemetry_dx_body_mm * inv_dt;
-  telemetry_vel_y_mms = telemetry_dy_body_mm * inv_dt;
+  /* Use the same orthogonal sensor-to-body transform as displacement.  The
+   * two SPI channels are sensor axes, not body X/Y axes. */
+  Encode_App_AuxToBody(telemetry_d1_mm,
+                       telemetry_d2_mm,
+                       &telemetry_body_d1_mm,
+                       &telemetry_body_d2_mm);
+  telemetry_vel_x_mms = telemetry_body_d1_mm * inv_dt;
+  telemetry_vel_y_mms = telemetry_body_d2_mm * inv_dt;
   telemetry_acc_x_mms2 = (telemetry_vel_x_mms - prevTelemetryVelXMms) * inv_dt;
   telemetry_acc_y_mms2 = (telemetry_vel_y_mms - prevTelemetryVelYMms) * inv_dt;
   slip_vel_x_mms = slip_dx_body_mm * inv_dt;
@@ -894,16 +900,8 @@ void Encode_App_TaskStep(void)
   acc_x_mms2 = (vel_x_mms - prevVelXMms) * inv_dt;
   acc_y_mms2 = (vel_y_mms - prevVelYMms) * inv_dt;
 
-  if (static_lock_active_x != 0U)
-  {
-    vel_x_mms = 0.0f;
-    acc_x_mms2 = 0.0f;
-  }
-  if (static_lock_active_y != 0U)
-  {
-    vel_y_mms = 0.0f;
-    acc_y_mms2 = 0.0f;
-  }
+  /* Static-window state is diagnostic only. Keep rates consistent with the
+   * displacement that is still being integrated. */
   slip_flag = Encode_App_EvalSlip(slip_acc_x_mms2, slip_acc_y_mms2, slip_vel_x_mms, slip_vel_y_mms);
 
 #if (APP_VIRTUAL_SENSOR_ENABLE != 0U)
@@ -983,7 +981,36 @@ void Encode_App_GetState(encode_app_state_t *out_state)
 
   if ((encodeStateMutex == NULL) || (lock_taken == pdTRUE))
   {
-    *out_state = encodeState;
+    out_state->raw_delta_cnt_id1 = encodeState.raw_delta_cnt_id1;
+    out_state->raw_delta_cnt_id2 = encodeState.raw_delta_cnt_id2;
+    out_state->delta_id1_mm = encodeState.delta_id1_mm;
+    out_state->delta_id2_mm = encodeState.delta_id2_mm;
+    out_state->delta_body_x_mm = encodeState.delta_body_x_mm;
+    out_state->delta_body_y_mm = encodeState.delta_body_y_mm;
+    out_state->pos_body_x_mm = encodeState.pos_body_x_mm;
+    out_state->pos_body_y_mm = encodeState.pos_body_y_mm;
+    out_state->pos_world_x_mm = encodeState.pos_world_x_mm;
+    out_state->pos_world_y_mm = encodeState.pos_world_y_mm;
+    out_state->raw_pos_id1_mm = encodeState.raw_pos_id1_mm;
+    out_state->raw_pos_id2_mm = encodeState.raw_pos_id2_mm;
+    out_state->vel_body_x_mms = encodeState.vel_body_x_mms;
+    out_state->vel_body_y_mms = encodeState.vel_body_y_mms;
+    out_state->acc_body_x_mms2 = encodeState.acc_body_x_mms2;
+    out_state->acc_body_y_mms2 = encodeState.acc_body_y_mms2;
+    out_state->slip_delta_body_x_mm = encodeState.slip_delta_body_x_mm;
+    out_state->slip_delta_body_y_mm = encodeState.slip_delta_body_y_mm;
+    out_state->slip_vel_body_x_mms = encodeState.slip_vel_body_x_mms;
+    out_state->slip_vel_body_y_mms = encodeState.slip_vel_body_y_mms;
+    out_state->telemetry_vel_body_x_mms = encodeState.telemetry_vel_body_x_mms;
+    out_state->telemetry_vel_body_y_mms = encodeState.telemetry_vel_body_y_mms;
+    out_state->telemetry_acc_body_x_mms2 = encodeState.telemetry_acc_body_x_mms2;
+    out_state->telemetry_acc_body_y_mms2 = encodeState.telemetry_acc_body_y_mms2;
+    out_state->slip_acc_body_x_mms2 = encodeState.slip_acc_body_x_mms2;
+    out_state->slip_acc_body_y_mms2 = encodeState.slip_acc_body_y_mms2;
+    out_state->slip_flag = encodeState.slip_flag;
+    out_state->static_lock_active = encodeState.static_lock_active;
+    out_state->static_lock_count = encodeState.static_lock_count;
+    out_state->static_unlock_count = encodeState.static_unlock_count;
   }
 
   if ((encodeStateMutex != NULL) && (lock_taken == pdTRUE))

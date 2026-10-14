@@ -284,6 +284,24 @@ void Board_Spi1Init(void)
 
 void Board_Spi2Init(void)
 {
+  GPIO_InitTypeDef gpio = {0};
+
+  /* Re-assert the native SPI2 pin mux here.  PB12 is software CS and must
+   * never be left under the SPI alternate-function/NSS control. */
+  gpio.GPIO_Pin = GPIO_Pin_13 | GPIO_Pin_15;
+  gpio.GPIO_Speed = GPIO_Speed_50MHz;
+  gpio.GPIO_Mode = GPIO_Mode_AF_PP;
+  GPIO_Init(GPIOB, &gpio);
+
+  gpio.GPIO_Pin = GPIO_Pin_14;
+  gpio.GPIO_Mode = GPIO_Mode_IPU;
+  GPIO_Init(GPIOB, &gpio);
+
+  gpio.GPIO_Pin = GPIO_Pin_12;
+  gpio.GPIO_Mode = GPIO_Mode_Out_PP;
+  GPIO_Init(GPIOB, &gpio);
+  GPIO_SetBits(GPIOB, GPIO_Pin_12);
+
   Board_SpiInit(SPI2);
   NVIC_DisableIRQ(SPI2_IRQn);
 }
@@ -403,6 +421,7 @@ app_status_t Board_SpiTransfer(SPI_TypeDef *spi, const uint8_t *tx, uint8_t *rx,
 {
   uint16_t i;
   uint32_t budget;
+  volatile uint16_t spi_status;
 
   if ((spi == NULL) || (tx == NULL) || (rx == NULL) || (len == 0U))
   {
@@ -413,7 +432,13 @@ app_status_t Board_SpiTransfer(SPI_TypeDef *spi, const uint8_t *tx, uint8_t *rx,
   SPI_I2S_ITConfig(spi, SPI_I2S_IT_TXE, DISABLE);
   SPI_I2S_ITConfig(spi, SPI_I2S_IT_RXNE, DISABLE);
   SPI_I2S_ITConfig(spi, SPI_I2S_IT_ERR, DISABLE);
+  /* SPI2 can be left disabled or with OVR/RXNE latched after an interrupt
+   * path.  Restore the master before starting the next chip-select frame. */
+  SPI_Cmd(spi, DISABLE);
+  SPI_Cmd(spi, ENABLE);
   (void)SPI_I2S_ReceiveData(spi);
+  spi_status = spi->STATR;
+  (void)spi_status;
 
   for (i = 0U; i < len; i++)
   {
@@ -440,6 +465,14 @@ app_status_t Board_SpiTransfer(SPI_TypeDef *spi, const uint8_t *tx, uint8_t *rx,
     }
 
     rx[i] = (uint8_t)SPI_I2S_ReceiveData(spi);
+  }
+
+  while (SPI_I2S_GetFlagStatus(spi, SPI_I2S_FLAG_BSY) != RESET)
+  {
+    if (Board_PollBudgetExpired(&budget) != 0)
+    {
+      return APP_TIMEOUT;
+    }
   }
 
   if (spi == SPI1) { g_spi1_xfer_ok_count++; }
